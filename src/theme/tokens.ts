@@ -1,0 +1,72 @@
+/** The app's single palette: the dark navy and amber of the approved screens. */
+export const colors = {
+  background: '#0E1A2B',
+  surface: '#16263C',
+  tabBar: '#101E32',
+  line: '#2A3D5A',
+  lineSoft: '#22344F',
+  text: '#EEF2F7',
+  textMuted: '#A9B8CE',
+  accent: '#F2B441',
+  onAccent: '#20160A',
+  /** The globe: the sea inside the sphere, its edge, and land not seen yet. */
+  sphere: '#122540',
+  rim: '#2F4466',
+  land: '#2B3D59',
+  /** A country already seen, and the one just drawn. */
+  seen: '#F2B441',
+  picked: '#FFFFFF',
+} as const;
+
+export type ColorName = keyof typeof colors;
+
+// Gaps and paddings used by the approved screens.
+export const spacing = {
+  xs: 4,
+  sm: 8,
+  md: 12,
+  lg: 16,
+  xl: 20,
+  xxl: 28,
+} as const;
+
+export const radius = {
+  sm: 8,
+  md: 12,
+  lg: 14,
+  xl: 16,
+  sheet: 24,
+  full: 999,
+} as const;
+
+// Font family names match the keys registered in `src/theme/fonts.ts`.
+export const fontFamilies = {
+  regular: 'Barlow_400Regular',
+  medium: 'Barlow_500Medium',
+  semiBold: 'Barlow_600SemiBold',
+  condensedBold: 'BarlowCondensed_700Bold',
+} as const;
+
+export const typography = {
+  /** The app name on the map and the title of a tab. */
+  title: { fontFamily: fontFamilies.condensedBold, fontSize: 30, lineHeight: 32, letterSpacing: 1 },
+  /** The name of the country that was drawn. */
+  display: { fontFamily: fontFamilies.condensedBold, fontSize: 64, lineHeight: 62 },
+  heading: { fontFamily: fontFamilies.semiBold, fontSize: 18, lineHeight: 24 },
+  body: { fontFamily: fontFamilies.regular, fontSize: 15, lineHeight: 21 },
+  bodyStrong: { fontFamily: fontFamilies.medium, fontSize: 17, lineHeight: 23 },
+  /** Small capitals above a group ("POR CONTINENTE"). */
+  overline: { fontFamily: fontFamilies.semiBold, fontSize: 13, lineHeight: 18, letterSpacing: 1.2 },
+  caption: { fontFamily: fontFamilies.regular, fontSize: 13, lineHeight: 18 },
+  button: { fontFamily: fontFamilies.semiBold, fontSize: 18, lineHeight: 24 },
+} as const;
+
+export type TypographyVariant = keyof typeof typography;
+
+/** How long each animation runs, in ms. The draw is the longest. */
+export const durations = {
+  spin: 2600,
+  lightUp: 600,
+  fly: 900,
+  sheet: 450,
+} as const;

@@ -1,0 +1,37 @@
+{
+  "expo": {
+    "name": "Next Country",
+    "slug": "next-country",
+    "scheme": "nextcountry",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0E1A2B",
+    "platforms": ["android"],
+    "icon": "./assets/icon.png",
+    "android": {
+      "package": "io.github.pleaobraga.nextcountry",
+      "versionCode": 1,
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-foreground.png",
+        "monochromeImage": "./assets/adaptive-monochrome.png",
+        "backgroundColor": "#0E1A2B"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0E1A2B",
+          "image": "./assets/icon.png",
+          "imageWidth": 200
+        }
+      ],
+      "expo-font",
+      "expo-sqlite",
+      "./plugins/withReleaseSigning"
+    ]
+  }
+}

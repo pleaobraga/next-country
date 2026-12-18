@@ -1,0 +1,13 @@
+.superpowers/
+README.md
+LICENSE
+pnpm-lock.yaml
+assets/
+node_modules/
+.expo/
+.cache/
+android/
+dist/
+coverage/
+drizzle/
+src/data/

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <title>Next Country, uma cor</title>
+  <!-- Only the alpha counts: Android paints the shape with the theme colour. -->
+  <g transform="translate(54 54) scale(.72) translate(-54 -56)">
+    <g fill="none" stroke="#FFFFFF" stroke-opacity=".45" stroke-width="3">
+      <circle cx="54" cy="58" r="39"/>
+      <ellipse cx="54" cy="58" rx="17" ry="39"/>
+      <path d="M15 58h78M21 38h66M21 78h66"/>
+    </g>
+    <path d="M54 24c-12.200 0-22 9.600-22 21.500C32 61 54 86 54 86s22-25 22-40.500C76 33.600 66.200 24 54 24z" fill="#FFFFFF" fill-rule="evenodd"/>
+  </g>
+</svg>

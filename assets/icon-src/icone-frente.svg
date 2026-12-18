@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <title>Next Country, camada da frente</title>
+  <!-- Android crops the layer to its middle 66 units: the drawing is scaled to fit there. -->
+  <g transform="translate(54 54) scale(.72) translate(-54 -56)">
+    <circle cx="54" cy="58" r="40" fill="#2B3D59" stroke="#0E1A2B" stroke-width="2.5"/>
+    <g fill="none" stroke="#0E1A2B" stroke-width="2.5">
+      <ellipse cx="54" cy="58" rx="17" ry="40"/>
+      <path d="M14 58h80M20 38h68M20 78h68"/>
+    </g>
+    <path d="M54 24c-12.200 0-22 9.600-22 21.500C32 61 54 86 54 86s22-25 22-40.500C76 33.600 66.200 24 54 24z" fill="#0E1A2B" stroke="#0E1A2B" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M54 24c-12.200 0-22 9.600-22 21.500C32 61 54 86 54 86s22-25 22-40.500C76 33.600 66.200 24 54 24z" fill="#F2B441"/>
+    <circle cx="54" cy="45.5" r="8.5" fill="#0E1A2B"/>
+  </g>
+</svg>
