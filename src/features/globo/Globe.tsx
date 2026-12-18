@@ -1,154 +1,402 @@
-import { Canvas, Circle, FillType, Path, Skia } from '@shopify/react-native-skia';
-import { useMemo } from 'react';
+import { Canvas, Circle, FillType, Group, Path, Skia, rect } from '@shopify/react-native-skia';
+import { useCallback, useMemo } from 'react';
 import {
   GestureDetector,
+  useExclusiveGestures,
   usePanGesture,
   usePinchGesture,
   useSimultaneousGestures,
   useTapGesture,
 } from 'react-native-gesture-handler';
 import {
+  cancelAnimation,
   useDerivedValue,
   useSharedValue,
+  withDecay,
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { colors } from '@/theme/tokens';
 
+import { countryAt, pointUnder } from './hitTest';
 import { traceCountries } from './traceCountries';
-import { splitCountries, type World } from './world';
+import type { World } from './world';
 
-/** Where the globe is turned to and how close it is, driven by the fingers and by animations. */
-export type GlobeControls = {
+/** A box of the canvas, in its units. */
+export type Rect = { x: number; y: number; width: number; height: number };
+
+/** Everything about the globe that moves: driven by the fingers and by the animations. */
+export type GlobeValues = {
   /** Longitude and latitude, in radians, of the place facing the viewer. */
   lon: SharedValue<number>;
   lat: SharedValue<number>;
   /** 1 shows the whole globe. */
   zoom: SharedValue<number>;
+  /** 0 with the globe in its place on the map screen, 1 with it taking the screen. */
+  focusT: SharedValue<number>;
+  /** How many of the seen countries are lit, oldest first: the opening lights them one by one. */
+  reveal: SharedValue<number>;
+  /** The country in focus: how white its fill and its outline are, from 0 to 1. */
+  focusFill: SharedValue<number>;
+  focusStroke: SharedValue<number>;
+  /** The wave that leaves a country when it is marked: 0 at the start, 1 when it is gone. */
+  pulse: SharedValue<number>;
+  /** How bright the outline of the continent being celebrated is, from 0 to 1. */
+  glow: SharedValue<number>;
 };
 
-/** What the last frame cost, for the smoothness test. */
-export type GlobeStats = {
-  /** Points written to the paths. */
-  points: SharedValue<number>;
-  /** Time spent building the paths, in ms. */
-  buildMs: SharedValue<number>;
-  /** Whether the detailed outlines were used. */
-  highDetail: SharedValue<boolean>;
+/** Where every country is and how big it looks, for the dots that stand for the tiny ones. */
+export type Places = {
+  ids: string[];
+  /** x, y, z on the unit sphere, three per country. */
+  xyz: Float32Array;
+  /** The sine of the angle each one reaches from its middle. */
+  size: Float32Array;
 };
 
 export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 8;
 /** Where a double tap zooms to; a second one goes back to the whole globe. */
 export const DOUBLE_TAP_ZOOM = 3;
-/** From this zoom on the detailed outlines are drawn. */
-export const HIGH_DETAIL_ZOOM = 2.2;
+/** The detailed outlines are drawn once the sphere's radius passes this, in canvas units. */
+const HIGH_DETAIL_RADIUS = 330;
 /** The globe cannot be tipped all the way to a pole. */
 const MAX_LAT = (80 * Math.PI) / 180;
 /** The sphere's radius at zoom 1, as a share of the smaller side of its box. */
 const RADIUS_SHARE = 0.47;
+/** A country smaller than this on screen is drawn as a dot. */
+const DOT_BELOW = 3;
+/** How far from a small country a touch still picks it, in canvas units. */
+const TOUCH_SLACK = 14;
 
-/** Starts facing the Atlantic, as on the approved screen. */
-export function useGlobeControls(): GlobeControls {
+/** Starts facing the Atlantic, as on the approved screen, with every seen country lit. */
+export function useGlobeValues(): GlobeValues {
   const lon = useSharedValue((-18 * Math.PI) / 180);
   const lat = useSharedValue((18 * Math.PI) / 180);
   const zoom = useSharedValue(1);
-  return useMemo(() => ({ lon, lat, zoom }), [lon, lat, zoom]);
+  const focusT = useSharedValue(0);
+  const reveal = useSharedValue(100000);
+  const focusFill = useSharedValue(0);
+  const focusStroke = useSharedValue(0);
+  const pulse = useSharedValue(1);
+  const glow = useSharedValue(0);
+  return useMemo(
+    () => ({ lon, lat, zoom, focusT, reveal, focusFill, focusStroke, pulse, glow }),
+    [lon, lat, zoom, focusT, reveal, focusFill, focusStroke, pulse, glow],
+  );
+}
+
+/** Centre and radius (at zoom 1) of the sphere, `t` of the way from its home box to its focus box. */
+export function placeGlobe(home: Rect, focus: Rect, t: number) {
+  'worklet';
+  const homeRadius = Math.min(home.width, home.height) * RADIUS_SHARE;
+  const focusRadius = Math.min(focus.width, focus.height) * RADIUS_SHARE;
+  const homeX = home.x + home.width / 2;
+  const homeY = home.y + home.height / 2;
+  return {
+    cx: homeX + (focus.x + focus.width / 2 - homeX) * t,
+    cy: homeY + (focus.y + focus.height / 2 - homeY) * t,
+    radius: homeRadius + (focusRadius - homeRadius) * t,
+  };
+}
+
+/** The positions in `world` of the listed countries, in the order listed. */
+function positions(world: World, ids: readonly string[]): Int32Array {
+  const at = new Map(world.ids.map((id, index) => [id, index]));
+  return Int32Array.from(ids.map((id) => at.get(id) ?? -1).filter((index) => index >= 0));
+}
+
+function lists(world: World, seen: readonly string[], glow: readonly string[]) {
+  const seenSet = new Set(seen);
+  return {
+    seen: positions(world, seen),
+    unseen: positions(
+      world,
+      world.ids.filter((id) => !seenSet.has(id)),
+    ),
+    glow: positions(world, glow),
+  };
 }
 
 type Props = {
   /** Outlines for the whole globe in view, and for when it is zoomed in. */
   low: World;
   high: World;
-  /** Ids of the countries drawn in the "seen" colour. */
-  seen: ReadonlySet<string>;
+  places: Places;
+  /** Ids of the countries drawn in the "seen" colour, the one seen first coming first. */
+  seen: readonly string[];
+  /** The country in focus: selected on the map, or the one that was drawn. */
+  focusId: string | null;
+  /** The countries whose outline glows: a continent that was just completed. */
+  glowIds: readonly string[];
+  /** Size of the canvas. */
   width: number;
   height: number;
-  controls: GlobeControls;
-  stats?: GlobeStats;
+  /** Where the globe sits on the map screen, and where it sits when it takes the screen. */
+  home: Rect;
+  focus: Rect;
+  values: GlobeValues;
+  /** Whether the fingers move it. Off while the draw spins it. */
+  interactive: boolean;
+  /** A touch on a country (its id) or on anything else (`null`). */
+  onTap: (id: string | null) => void;
 };
 
 /**
- * The globe: drag to turn it, pinch or double tap to zoom. Every frame it moves, the outlines of the countries
- * facing the viewer are projected again on the UI thread and handed to Skia as two paths, one per
- * colour.
+ * The globe: drag to turn it, pinch or double tap to zoom, tap a country to pick it. Every frame
+ * it moves, the outlines of the countries facing the viewer are projected again on the UI thread
+ * and handed to Skia as a few paths, one per colour.
  */
-export function Globe({ low, high, seen, width, height, controls, stats }: Props) {
-  const { lon, lat, zoom } = controls;
-  const cx = width / 2;
-  const cy = height / 2;
-  const baseRadius = Math.min(width, height) * RADIUS_SHARE;
+export function Globe({
+  low,
+  high,
+  places,
+  seen,
+  focusId,
+  glowIds,
+  width,
+  height,
+  home,
+  focus,
+  values,
+  interactive,
+  onTap,
+}: Props) {
+  const { lon, lat, zoom, focusT, reveal, focusFill, focusStroke, pulse, glow } = values;
 
-  const lists = useMemo(
-    () => ({ low: splitCountries(low, seen), high: splitCountries(high, seen) }),
-    [low, high, seen],
-  );
+  const drawn = useMemo(() => {
+    const seenSet = new Set(seen);
+    const indexes = places.ids.map((_, index) => index);
+    return {
+      low: lists(low, seen, glowIds),
+      high: lists(high, seen, glowIds),
+      seenDots: Int32Array.from(indexes.filter((index) => seenSet.has(places.ids[index]!))),
+      unseenDots: Int32Array.from(indexes.filter((index) => !seenSet.has(places.ids[index]!))),
+      focusLow: focusId === null ? -1 : low.ids.indexOf(focusId),
+      focusHigh: focusId === null ? -1 : high.ids.indexOf(focusId),
+      focusPlace: focusId === null ? -1 : places.ids.indexOf(focusId),
+    };
+  }, [low, high, places, seen, glowIds, focusId]);
 
   const frame = useDerivedValue(() => {
-    const started = performance.now();
-    const scale = zoom.get();
-    const detailed = scale >= HIGH_DETAIL_ZOOM;
+    const spot = placeGlobe(home, focus, focusT.get());
+    const radius = spot.radius * zoom.get();
+    const detailed = radius >= HIGH_DETAIL_RADIUS;
     const world = detailed ? high : low;
-    const list = detailed ? lists.high : lists.low;
+    const list = detailed ? drawn.high : drawn.low;
     const view = {
       lon: lon.get(),
       lat: lat.get(),
-      cx,
-      cy,
-      radius: baseRadius * scale,
+      cx: spot.cx,
+      cy: spot.cy,
+      radius,
       width,
       height,
     };
+    const lit = Math.max(0, Math.min(list.seen.length, Math.floor(reveal.get())));
+
     const landBuilder = Skia.PathBuilder.Make();
     landBuilder.setFillType(FillType.EvenOdd);
+    traceCountries(landBuilder, world, list.unseen, view);
+    traceCountries(landBuilder, world, list.seen, view, lit);
     const seenBuilder = Skia.PathBuilder.Make();
     seenBuilder.setFillType(FillType.EvenOdd);
-    const points =
-      traceCountries(landBuilder, world, list.outside, view) +
-      traceCountries(seenBuilder, world, list.inside, view);
-    const paths = { land: landBuilder.detach(), seen: seenBuilder.detach() };
-    if (stats) {
-      stats.points.set(points);
-      stats.buildMs.set(performance.now() - started);
-      stats.highDetail.set(detailed);
+    traceCountries(seenBuilder, world, list.seen, view, 0, lit);
+    const focusBuilder = Skia.PathBuilder.Make();
+    focusBuilder.setFillType(FillType.EvenOdd);
+    const focusAt = detailed ? drawn.focusHigh : drawn.focusLow;
+    if (focusAt >= 0) traceCountries(focusBuilder, world, [focusAt], view);
+    const glowBuilder = Skia.PathBuilder.Make();
+    glowBuilder.setFillType(FillType.EvenOdd);
+    if (glow.get() > 0) traceCountries(glowBuilder, world, list.glow, view);
+
+    // Countries too small to see get a dot; the ones not seen yet only when zoomed in.
+    const sinLon = Math.sin(view.lon);
+    const cosLon = Math.cos(view.lon);
+    const sinLat = Math.sin(view.lat);
+    const cosLat = Math.cos(view.lat);
+    const seenDots = Skia.PathBuilder.Make();
+    const unseenDots = Skia.PathBuilder.Make();
+    for (let pass = 0; pass < 3; pass++) {
+      const dots = pass === 0 ? drawn.seenDots : drawn.unseenDots;
+      if (pass === 1 && !detailed) continue;
+      // During the opening the dots wait for the countries to finish lighting up.
+      if (pass === 0 && lit < list.seen.length) continue;
+      const count = pass === 2 ? 1 : dots.length;
+      for (let k = 0; k < count; k++) {
+        const index = pass === 2 ? drawn.focusPlace : dots[k]!;
+        if (index < 0) continue;
+        const size = places.size[index]! * radius;
+        if (size >= (pass === 2 ? 2 * DOT_BELOW : DOT_BELOW)) continue;
+        const x = places.xyz[index * 3]!;
+        const y = places.xyz[index * 3 + 1]!;
+        const z = places.xyz[index * 3 + 2]!;
+        const depth = x * sinLon + z * cosLon;
+        if (y * sinLat + depth * cosLat < 0.05) continue;
+        const dotX = spot.cx + radius * (x * cosLon - z * sinLon);
+        const dotY = spot.cy - radius * (y * cosLat - depth * sinLat);
+        if (pass === 0) seenDots.addCircle(dotX, dotY, 3);
+        else if (pass === 1) unseenDots.addCircle(dotX, dotY, 2.5);
+        else focusBuilder.addCircle(dotX, dotY, 7);
+      }
     }
-    return paths;
+
+    return {
+      land: landBuilder.detach(),
+      seen: seenBuilder.detach(),
+      focus: focusBuilder.detach(),
+      glow: glowBuilder.detach(),
+      seenDots: seenDots.detach(),
+      unseenDots: unseenDots.detach(),
+      cx: spot.cx,
+      cy: spot.cy,
+      radius,
+    };
   });
   const landPath = useDerivedValue(() => frame.get().land);
   const seenPath = useDerivedValue(() => frame.get().seen);
-  const radius = useDerivedValue(() => baseRadius * zoom.get());
+  const focusPath = useDerivedValue(() => frame.get().focus);
+  const glowPath = useDerivedValue(() => frame.get().glow);
+  const seenDotsPath = useDerivedValue(() => frame.get().seenDots);
+  const unseenDotsPath = useDerivedValue(() => frame.get().unseenDots);
+  const cx = useDerivedValue(() => frame.get().cx);
+  const cy = useDerivedValue(() => frame.get().cy);
+  const radius = useDerivedValue(() => frame.get().radius);
+  // On the map screen the globe is cut to its box; in focus it has the whole canvas.
+  const clip = useDerivedValue(() => {
+    const t = focusT.get();
+    return rect(
+      home.x * (1 - t),
+      home.y * (1 - t),
+      home.width + (width - home.width) * t,
+      home.height + (height - home.height) * t,
+    );
+  });
+  const pulseWidth = useDerivedValue(() => 2 + pulse.get() * 22);
+  const pulseOpacity = useDerivedValue(() => (pulse.get() >= 1 ? 0 : 0.85 * (1 - pulse.get())));
+  const glowFill = useDerivedValue(() => glow.get() * 0.3);
 
+  /** Whether a touch is on the part of the canvas the globe has to itself. */
+  const reaches = (x: number, y: number) => {
+    'worklet';
+    const box = focusT.get() > 0.5 ? focus : home;
+    return x >= box.x && x <= box.x + box.width && y >= box.y && y <= box.y + box.height;
+  };
+
+  const pick = useCallback(
+    (x: number, y: number) => {
+      const spot = placeGlobe(home, focus, focusT.get());
+      const size = spot.radius * zoom.get();
+      const point = pointUnder((x - spot.cx) / size, (spot.cy - y) / size, lon.get(), lat.get());
+      if (!point) {
+        onTap(null);
+        return;
+      }
+      const index = countryAt(high, point, TOUCH_SLACK / size);
+      onTap(index >= 0 ? high.ids[index]! : null);
+    },
+    [home, focus, focusT, zoom, lon, lat, high, onTap],
+  );
+
+  const held = useSharedValue(false);
   const pan = usePanGesture({
+    enabled: interactive,
     maxPointers: 1,
+    onBegin: (event) => {
+      held.set(reaches(event.x, event.y));
+      if (held.get()) {
+        cancelAnimation(lon);
+        cancelAnimation(lat);
+      }
+    },
     onUpdate: (event) => {
-      const perRadian = baseRadius * zoom.get();
+      if (!held.get()) return;
+      const perRadian = placeGlobe(home, focus, focusT.get()).radius * zoom.get();
       lon.set(lon.get() - event.changeX / perRadian);
       lat.set(Math.max(-MAX_LAT, Math.min(MAX_LAT, lat.get() + event.changeY / perRadian)));
     },
+    onDeactivate: (event) => {
+      if (!held.get()) return;
+      // Let go while moving: the globe keeps turning and slows down.
+      const perRadian = placeGlobe(home, focus, focusT.get()).radius * zoom.get();
+      lon.set(withDecay({ velocity: -event.velocityX / perRadian, deceleration: 0.996 }));
+      lat.set(
+        withDecay({
+          velocity: event.velocityY / perRadian,
+          deceleration: 0.996,
+          clamp: [-MAX_LAT, MAX_LAT],
+        }),
+      );
+    },
   });
   const pinch = usePinchGesture({
+    enabled: interactive,
     onUpdate: (event) => {
       zoom.set(Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom.get() * event.scaleChange)));
     },
   });
   const doubleTap = useTapGesture({
+    enabled: interactive,
     numberOfTaps: 2,
-    onActivate: () => {
-      zoom.set(withTiming(zoom.get() > MIN_ZOOM ? MIN_ZOOM : DOUBLE_TAP_ZOOM, { duration: 350 }));
+    maxDelay: 220,
+    onActivate: (event) => {
+      if (!reaches(event.x, event.y)) return;
+      zoom.set(
+        withTiming(zoom.get() > MIN_ZOOM * 1.2 ? MIN_ZOOM : DOUBLE_TAP_ZOOM, { duration: 350 }),
+      );
     },
   });
-  const gesture = useSimultaneousGestures(pan, pinch, doubleTap);
+  const tap = useTapGesture({
+    enabled: interactive,
+    onActivate: (event) => {
+      if (reaches(event.x, event.y)) scheduleOnRN(pick, event.x, event.y);
+    },
+  });
+  const taps = useExclusiveGestures(doubleTap, tap);
+  const gesture = useSimultaneousGestures(pan, pinch, taps);
 
+  const border = { color: colors.background, style: 'stroke', strokeWidth: 0.6 } as const;
   return (
     <GestureDetector gesture={gesture}>
-      <Canvas testID="globe" style={{ width, height }}>
-        <Circle cx={cx} cy={cy} r={radius} color={colors.sphere} />
-        <Path path={landPath} color={colors.land} />
-        <Path path={landPath} color={colors.background} style="stroke" strokeWidth={0.6} />
-        <Path path={seenPath} color={colors.seen} />
-        <Path path={seenPath} color={colors.background} style="stroke" strokeWidth={0.6} />
-        <Circle cx={cx} cy={cy} r={radius} color={colors.rim} style="stroke" strokeWidth={1.5} />
+      <Canvas testID="globe" style={{ position: 'absolute', left: 0, top: 0, width, height }}>
+        <Group clip={clip}>
+          <Circle cx={cx} cy={cy} r={radius} color={colors.sphere} />
+          <Path path={landPath} color={colors.land} />
+          <Path path={landPath} {...border} />
+          <Path path={unseenDotsPath} color={colors.dot} />
+          <Path path={seenPath} color={colors.seen} />
+          <Path path={seenPath} {...border} />
+          <Path path={seenDotsPath} color={colors.seen} />
+          <Path path={glowPath} color={colors.picked} opacity={glowFill} />
+          <Path
+            path={glowPath}
+            color={colors.picked}
+            style="stroke"
+            strokeWidth={2.5}
+            strokeJoin="round"
+            opacity={glow}
+          />
+          <Path path={focusPath} color={colors.picked} opacity={focusFill} />
+          <Path
+            path={focusPath}
+            color={colors.picked}
+            style="stroke"
+            strokeWidth={1.5}
+            strokeJoin="round"
+            opacity={focusStroke}
+          />
+          <Path
+            path={focusPath}
+            color={colors.seen}
+            style="stroke"
+            strokeWidth={pulseWidth}
+            strokeJoin="round"
+            opacity={pulseOpacity}
+          />
+          <Circle cx={cx} cy={cy} r={radius} color={colors.rim} style="stroke" strokeWidth={1.5} />
+        </Group>
       </Canvas>
     </GestureDetector>
   );

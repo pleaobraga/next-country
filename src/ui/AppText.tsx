@@ -9,6 +9,8 @@ export type AppTextProps = {
   children: ReactNode;
   style?: StyleProp<TextStyle>;
   numberOfLines?: number;
+  /** Shrinks the text until it fits in `numberOfLines`. */
+  adjustsFontSizeToFit?: boolean;
   testID?: string;
   /** What a screen reader says in place of the text. */
   accessibilityLabel?: string;
@@ -21,6 +23,7 @@ export function AppText({
   children,
   style,
   numberOfLines,
+  adjustsFontSizeToFit,
   testID,
   accessibilityLabel,
 }: AppTextProps) {
@@ -28,6 +31,7 @@ export function AppText({
     <Text
       style={[typography[variant], { color: color ?? colors.text }, style]}
       numberOfLines={numberOfLines}
+      adjustsFontSizeToFit={adjustsFontSizeToFit}
       testID={testID}
       accessibilityLabel={accessibilityLabel}
     >

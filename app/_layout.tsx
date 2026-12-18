@@ -3,19 +3,26 @@ import { StatusBar } from 'expo-status-bar';
 import { StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { getDb, useDatabaseReady } from '@/db/client';
+import { DbProvider } from '@/db/DbProvider';
 import { StartupErrorScreen } from '@/errors/StartupErrorScreen';
+import { PedidosProvider } from '@/state/PedidosProvider';
+import { VistosProvider } from '@/state/VistosProvider';
 import { useAppFonts } from '@/theme/fonts';
 import { colors } from '@/theme/tokens';
 
 export default function RootLayout() {
   const fonts = useAppFonts();
+  const database = useDatabaseReady();
 
-  // The fonts are bundled with the app: failing to load them means a broken build.
-  if (fonts.error) {
-    return <StartupErrorScreen error={fonts.error} />;
+  // The fonts are bundled with the app and the database lives on the phone: failing to load
+  // either means a broken build or a broken install.
+  const error = fonts.error ?? database.error;
+  if (error) {
+    return <StartupErrorScreen error={error} />;
   }
 
-  if (!fonts.loaded) {
+  if (!fonts.loaded || !database.ready) {
     return <View style={styles.root} />;
   }
 
@@ -23,12 +30,21 @@ export default function RootLayout() {
     // Gesture Handler needs this view around everything it recognizes gestures in (the globe).
     <GestureHandlerRootView style={styles.root}>
       <StatusBar style="light" />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: colors.background },
-        }}
-      />
+      <DbProvider db={getDb()}>
+        <VistosProvider>
+          <PedidosProvider>
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: colors.background },
+              }}
+            >
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="sortear" options={{ animation: 'slide_from_bottom' }} />
+            </Stack>
+          </PedidosProvider>
+        </VistosProvider>
+      </DbProvider>
     </GestureHandlerRootView>
   );
 }

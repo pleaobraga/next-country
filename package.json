@@ -13,7 +13,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "icons": "node scripts/build-icons.mjs",
-    "world": "node scripts/build-world.mjs",
+    "world": "node scripts/build-world.mjs && node scripts/build-countries.mjs",
     "prepare": "husky"
   },
   "packageManager": "pnpm@12.15.0",
@@ -80,6 +80,7 @@
     "prettier": "^3.10.1",
     "sharp": "^0.35.6",
     "test-renderer": "^1.3.1",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "world-countries": "^5.1.0"
   }
 }

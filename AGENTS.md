@@ -25,7 +25,26 @@ the phone. The interface is in Brazilian Portuguese; code, comments and commit m
 
 ## The globe
 
-`src/features/globo/traceCountries.ts` projects the country outlines on the UI thread for every
-frame the globe moves, and hands Skia two paths. It reads typed arrays only and allocates nothing;
-keep it that way. Shared values are read and written with `.get()` / `.set()` (the React Compiler
-lint rule rejects `.value =`).
+- `src/features/globo/traceCountries.ts` projects the country outlines on the UI thread for every
+  frame the globe moves; `Globe.tsx` hands them to Skia as a few paths (land, seen, the country
+  in focus, a continent being celebrated, and dots for countries too small to draw). The worklets
+  read typed arrays only; keep it that way.
+- Shared values are read and written with `.get()` / `.set()` (the React Compiler lint rule
+  rejects `.value =`).
+- `hitTest.ts` finds the country under a touch, on the JS thread, from the detailed outlines.
+- `motion.ts` holds every animation of the globe. Movement uses Reanimated's default, which jumps
+  to the end when Android has animations off; only fades are marked `ReduceMotion.Never`.
+- The Mapa screen keeps one canvas the size of the screen. The globe sits in the box measured on
+  the map layout (`home`) and moves to the top of the screen (`focus`) for a country's card and
+  for the draw; `focusT` goes from 0 to 1 between the two. The tab bar is hidden meanwhile
+  (`useTabBarHidden`).
+
+## Data and state
+
+- `pnpm world` writes `src/data/world-*.json` (outlines) and `src/data/countries.json` (names,
+  continent, capital, population, languages, flag, position). Ids are Natural Earth's `ADM0_A3`.
+  A test checks that exactly 195 entries count (`soberano`).
+- Seen countries live in the `paises_vistos` table (`src/db/`), read once into `VistosProvider`.
+  Other screens ask the map for something (show a country, draw one) through `PedidosProvider`.
+- Screen tests render with `src/testing/renderWithProviders.tsx` and replace expo-router with
+  `src/testing/router.ts`.

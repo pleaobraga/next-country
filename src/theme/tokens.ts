@@ -5,6 +5,14 @@ export const colors = {
   tabBar: '#101E32',
   line: '#2A3D5A',
   lineSoft: '#22344F',
+  lineStrong: '#3A5174',
+  rowLine: '#1B2C45',
+  /** A picked option, and the tag of a seen country. */
+  surfacePicked: '#1E2C3D',
+  badge: '#3A2E12',
+  /** The empty circle of a country not seen, and of an option not picked. */
+  ring: '#5B6F8C',
+  radio: '#7F90A8',
   text: '#EEF2F7',
   textMuted: '#A9B8CE',
   accent: '#F2B441',
@@ -13,6 +21,8 @@ export const colors = {
   sphere: '#122540',
   rim: '#2F4466',
   land: '#2B3D59',
+  /** The dot that stands for a country too small to draw. */
+  dot: '#4A6187',
   /** A country already seen, and the one just drawn. */
   seen: '#F2B441',
   picked: '#FFFFFF',
@@ -69,4 +79,9 @@ export const durations = {
   lightUp: 600,
   fly: 900,
   sheet: 450,
+  /** The globe moving between its place on the map screen and the whole screen. */
+  focus: 500,
+  /** The opening: the seen countries lighting up one after the other. */
+  reveal: 1100,
+  fade: 200,
 } as const;

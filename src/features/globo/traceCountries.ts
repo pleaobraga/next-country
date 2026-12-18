@@ -28,7 +28,7 @@ const SHORTEST_STEP_SQUARED = 0.5;
 
 /**
  * Writes to `sink` the outline of the listed countries as seen from `view` (orthographic), and
- * returns how many points it wrote. Rings behind the horizon, off the canvas or too small to see
+ * returns how many points it wrote. `from` and `to` limit it to a part of the list. Rings behind the horizon, off the canvas or too small to see
  * are skipped; a ring that crosses the horizon has its hidden points pulled onto the rim, which
  * closes it along the edge of the sphere.
  *
@@ -40,6 +40,8 @@ export function traceCountries(
   world: World,
   countries: ArrayLike<number>,
   view: GlobeView,
+  from = 0,
+  to = countries.length,
 ): number {
   'worklet';
   const { points, ringStart, caps, countryStart } = world;
@@ -54,7 +56,7 @@ export function traceCountries(
   const viewZ = cosLat * cosLon;
   let written = 0;
 
-  for (let k = 0; k < countries.length; k++) {
+  for (let k = from; k < to; k++) {
     const country = countries[k]!;
     const lastRing = countryStart[country + 1]!;
     for (let ring = countryStart[country]!; ring < lastRing; ring++) {

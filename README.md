@@ -3,16 +3,26 @@
 An Android app (Expo / React Native, TypeScript) that keeps track of the countries you have
 already watched videos about, on a globe, and draws the next one to watch.
 
-- The **Mapa** tab is a globe: drag to turn it, pinch to zoom. Countries already seen are amber.
-- **Países** lists every country; **Vistos** lists the ones already seen, newest first.
-- **Sortear próximo país** spins the globe and stops on a country not seen yet, from the continent you choose.
+- The **Mapa** tab is a globe: drag to turn it, pinch or double tap to zoom, tap a country to open
+  its card and mark it as seen. Seen countries are amber. Above and below the globe: how many of
+  the 195 countries were seen, in all and by continent.
+- **Sortear próximo país** asks for a continent (or all of them), spins the globe and stops on a
+  country not seen yet.
+- **Países** lists every country, with a search and a continent filter; **Vistos** lists the ones
+  already seen, newest first. Touching a country in a list flies the globe to it.
+- Animations: the globe spinning for the draw, a country lighting up when it is marked, the
+  flight to a country, the seen countries lighting up one by one when the app opens, and a notice
+  when a continent is completed. They follow Android's "remove animations" setting.
+
+The 195 countries are the 193 members of the UN, the Vatican and Palestine. Territories and
+places such as Taiwan, Kosovo or Greenland are on the globe and can be marked, but are not
+counted and are never drawn.
 
 Everything is stored on the phone. The interface is in Brazilian Portuguese.
 
 ## Status
 
-Under construction. What exists today: the project skeleton, the three tabs, the app icon and the
-globe with a temporary panel that measures how smoothly it moves.
+Version 0.1.0: everything above works. Not done yet: a release signed with the app's own key.
 
 ## Requirements
 
@@ -33,7 +43,8 @@ bash scripts/check-env.sh
 | `pnpm typecheck` | TypeScript |
 | `pnpm format` | Prettier |
 | `pnpm icons` | Rebuilds the icon PNGs in `assets/` from the SVGs in `assets/icon-src/` |
-| `pnpm world` | Rebuilds the country outlines in `src/data/` from Natural Earth |
+| `pnpm world` | Rebuilds the country outlines and the country list in `src/data/` |
+| `pnpm drizzle-kit generate --name <name>` | Writes a new database migration after `src/db/schema.ts` changes |
 
 `bash scripts/emulator.sh` starts the emulator and `bash scripts/emulator-s23-screen.sh` gives it
 the same room for the app as a Samsung S23 (360 × 699 dp).
@@ -52,11 +63,25 @@ signed that way cannot later be updated by one signed with the release key).
 ## Layout
 
 - `app/`: the routes (Expo Router). Each file only points at a screen in `src/`.
-- `src/features/`: the screens, by area (`mapa`, `globo`, `lista`, …).
-- `src/data/`: the generated country outlines.
+- `src/features/`: the screens, by area: `mapa` (the tab with the globe), `globo` (drawing,
+  touch and animations of the globe), `pais` (a country's card), `sorteio` (the continent screen
+  and the result) and `lista` (the Países and Vistos tabs).
+- `src/domain/`: pure rules, unit-tested: the draw, the progress, the search, the formats.
+- `src/db/`, `drizzle/`: the SQLite table of seen countries (Drizzle) and its migrations.
+- `src/state/`: the seen countries in memory, and the requests other screens make to the map.
+- `src/data/`: the generated country outlines and country list.
 - `src/theme/`, `src/ui/`, `src/navigation/`: colours and type, shared components, the tab bar.
 - `scripts/`, `plugins/`: build helpers and the config plugin for release signing.
 
 ## Data
 
-Country outlines come from [Natural Earth](https://www.naturalearthdata.com/) (public domain).
+Country outlines, populations and capitals come from [Natural Earth](https://www.naturalearthdata.com/)
+(public domain). UN membership, regions, languages and flags come from the
+[world-countries](https://github.com/mledoze/countries) package; country and language names in
+Portuguese are the ones Node has for `pt-BR`. `pnpm world` regenerates `src/data/` from them.
+
+## Database migrations
+
+The app keeps one table, `paises_vistos`. To change the schema, edit `src/db/schema.ts` and run
+`pnpm drizzle-kit generate --name <name>`: it adds a migration under `drizzle/`, applied when the
+app opens. Never edit a migration that was already installed on a phone.

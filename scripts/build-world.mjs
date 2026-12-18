@@ -43,32 +43,25 @@ function flatten(ring) {
   return out;
 }
 
-/** France's polygons outside Europe (French Guiana, Réunion, …) are drawn as their own entry. */
-const isMainlandFrance = (polygon) => polygon[0][0][0] > -30 && polygon[0][0][1] > 30;
+/**
+ * Pieces Natural Earth lists on their own that the app paints and counts with a country:
+ * Somaliland with Somalia, Northern Cyprus with Cyprus.
+ */
+const PART_OF = { SOL: 'SOM', CYN: 'CYP' };
 
 async function build(scale) {
   const geo = await source(scale);
-  const countries = [];
-  const add = (id, polygons) => {
+  const ringsOf = new Map();
+  for (const feature of geo.features) {
+    const id = PART_OF[feature.properties.ADM0_A3] ?? feature.properties.ADM0_A3;
+    const { type, coordinates } = feature.geometry;
+    const polygons = type === 'Polygon' ? [coordinates] : coordinates;
     // Every ring, holes included: the globe fills with the even-odd rule, so an enclave such as
     // Lesotho stays visible when the country around it changes colour.
     const rings = polygons.flatMap((polygon) => polygon.map(flatten)).filter((r) => r.length >= 6);
-    if (rings.length) countries.push({ id, rings });
-  };
-  for (const feature of geo.features) {
-    const id = feature.properties.ADM0_A3;
-    const { type, coordinates } = feature.geometry;
-    const polygons = type === 'Polygon' ? [coordinates] : coordinates;
-    if (id === 'FRA') {
-      add('FRA', polygons.filter(isMainlandFrance));
-      add(
-        'FRA_OVERSEAS',
-        polygons.filter((polygon) => !isMainlandFrance(polygon)),
-      );
-    } else {
-      add(id, polygons);
-    }
+    if (rings.length) ringsOf.set(id, [...(ringsOf.get(id) ?? []), ...rings]);
   }
+  const countries = [...ringsOf].map(([id, rings]) => ({ id, rings }));
   countries.sort((a, b) => (a.id < b.id ? -1 : 1));
   const file = path.join(dataDir, `world-${scale}.json`);
   // One array, one country per line.

@@ -1,0 +1,67 @@
+import { fireEvent, screen } from '@testing-library/react-native';
+
+import { SOBERANOS } from '@/data/paises';
+import { marcarVisto } from '@/db/repositories/paisesVistos';
+import { createTestDb } from '@/db/testing/createTestDb';
+import { renderWithProviders } from '@/testing/renderWithProviders';
+import { params, router } from '@/testing/router';
+
+import { SortearScreen } from './SortearScreen';
+
+jest.mock('expo-router', () => jest.requireActual('@/testing/router').mockExpoRouter());
+
+describe('SortearScreen', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    params.current = {};
+  });
+
+  it('offers every continent with how many countries are left in it', async () => {
+    const db = createTestDb();
+    marcarVisto(db, 'BRA', 1);
+    await renderWithProviders(<SortearScreen />, { db });
+
+    expect(screen.getByTestId('opcao-todos')).toHaveTextContent(/Todos os continentes.*faltam 194/);
+    expect(screen.getByTestId('opcao-america-sul')).toHaveTextContent(/faltam 11/);
+    expect(screen.getByTestId('opcao-africa')).toHaveTextContent(/faltam 54/);
+    expect(screen.getByRole('button', { name: 'Sortear entre todos' })).toBeOnTheScreen();
+  });
+
+  it('draws in the continent picked and goes back to the globe', async () => {
+    await renderWithProviders(<SortearScreen />);
+
+    await fireEvent.press(screen.getByTestId('opcao-africa'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Sortear na África' }));
+
+    expect(router.back).toHaveBeenCalled();
+  });
+
+  it('starts on the continent of the last draw', async () => {
+    params.current = { filtro: 'europa' };
+    await renderWithProviders(<SortearScreen />);
+
+    expect(screen.getByRole('button', { name: 'Sortear na Europa' })).toBeOnTheScreen();
+  });
+
+  it('does not let a complete continent be picked', async () => {
+    const db = createTestDb();
+    for (const pais of SOBERANOS) {
+      if (pais.continente === 'oceania') marcarVisto(db, pais.id, 1);
+    }
+    params.current = { filtro: 'oceania' };
+    await renderWithProviders(<SortearScreen />, { db });
+
+    expect(screen.getByTestId('opcao-oceania')).toHaveTextContent(/completo/);
+    expect(screen.getByTestId('opcao-oceania')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Sortear entre todos' })).toBeOnTheScreen();
+  });
+
+  it('says so when every country was seen', async () => {
+    const db = createTestDb();
+    for (const pais of SOBERANOS) marcarVisto(db, pais.id, 1);
+    await renderWithProviders(<SortearScreen />, { db });
+
+    expect(screen.getByText(/Você já viu todos os 195 países/)).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Sortear entre todos' })).toBeDisabled();
+  });
+});
