@@ -57,7 +57,7 @@ export const fontFamilies = {
 } as const;
 
 export const typography = {
-  /** A large title, as "SORTEANDO…" over the globe. */
+  /** The app name on the first screen, and a large title as "SORTEANDO…". */
   title: { fontFamily: fontFamilies.condensedBold, fontSize: 30, lineHeight: 32, letterSpacing: 1 },
   /** The name of the country that was drawn. */
   display: { fontFamily: fontFamilies.condensedBold, fontSize: 64, lineHeight: 62 },

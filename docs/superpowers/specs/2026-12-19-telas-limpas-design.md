@@ -24,13 +24,14 @@ cleaner, then for icons with menus in place of rows of text controls on the list
 ## Anti-goals
 
 - Text controls coming back as rows over the list (a segmented switch, a row of continent chips).
-- Any permanent text on the first screen.
+- Any permanent text on the first screen besides the app name (the user asked for the name back
+  after seeing the screen without it).
 
 ## What the user sees
 
 **First screen.** The whole globe, almost as wide as the screen, centred
 in the room above the draw button. A round list button at the top right. "Sortear próximo país"
-at the bottom. No title, no magnifier, no count, no legend, no continents, no tab bar. Touch,
+at the bottom. The app name at the top left, on the line of the list button. No magnifier, no count, no legend, no continents, no tab bar. Touch,
 drag, double tap and the draw work as before. Both buttons fade out while a card or the draw is
 on the screen. The notice of a completed continent still shows at the top for a few seconds.
 

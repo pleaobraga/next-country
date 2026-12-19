@@ -3,7 +3,7 @@
 An Android app (Expo / React Native, TypeScript) that keeps track of the countries you have
 already watched videos about, on a globe, and draws the next one to watch.
 
-- The first screen is a globe and two buttons: drag to turn it, pinch or double tap to zoom, tap
+- The first screen is the app name, a globe and two buttons: drag to turn it, pinch or double tap to zoom, tap
   a country to open its card and mark it as seen. Seen countries are amber.
 - **Sortear próximo país** asks for a continent (or all of them), spins the globe and stops on a
   country not seen yet.

@@ -36,6 +36,7 @@ import { usePedidos } from '@/state/PedidosProvider';
 import { useVistos } from '@/state/VistosProvider';
 import { colors, durations, radius, spacing } from '@/theme/tokens';
 import { AppText } from '@/ui/AppText';
+import { MIN_TOUCH } from '@/ui/layout';
 import { Button } from '@/ui/Button';
 import { IconButton } from '@/ui/IconButton';
 
@@ -70,8 +71,8 @@ const MIDDLE_OF: Record<ContinenteId, { lon: number; lat: number }> = {
 const NONE: readonly string[] = [];
 
 /**
- * The first screen: the globe with the seen countries lit, a button that opens the list and the
- * button that draws the next country. A country's card and the draw's result come over it.
+ * The first screen: the app name, the globe with the seen countries lit, a button that opens the
+ * list and the button that draws the next country. A country's card and the draw's result come over it.
  */
 export function MapaScreen() {
   const insets = useSafeAreaInsets();
@@ -307,6 +308,9 @@ export function MapaScreen() {
         pointerEvents={noMapa ? 'box-none' : 'none'}
         testID="mapa-home"
       >
+        <View style={[styles.name, { top: insets.top + spacing.sm }]} pointerEvents="none">
+          <AppText variant="title">NEXT COUNTRY</AppText>
+        </View>
         <View style={[styles.list, { top: insets.top + spacing.sm }]}>
           <IconButton
             label="Abrir a lista de países"
@@ -422,6 +426,8 @@ export function MapaScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
+  // As tall as the list button beside it, so the two sit on one line.
+  name: { position: 'absolute', left: spacing.xl, height: MIN_TOUCH, justifyContent: 'center' },
   list: { position: 'absolute', right: spacing.sm },
   draw: { position: 'absolute', left: spacing.xl, right: spacing.xl },
   top: {

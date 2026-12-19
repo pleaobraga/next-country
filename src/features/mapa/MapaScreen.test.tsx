@@ -16,15 +16,15 @@ const layout = (width: number, height: number) => ({
 describe('MapaScreen', () => {
   beforeEach(() => jest.clearAllMocks());
 
-  it('shows only the globe, the list button and the draw button', async () => {
+  it('shows the app name, the list button and the draw button, and no numbers', async () => {
     const db = createTestDb();
     marcarVisto(db, 'JPN', 1000);
     await renderWithProviders(<MapaScreen />, { db });
 
     expect(screen.getByRole('button', { name: 'Abrir a lista de países' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Sortear próximo país' })).toBeOnTheScreen();
-    // The name, the count, the legend and the continents left this screen.
-    expect(screen.queryByText('NEXT COUNTRY')).toBeNull();
+    expect(screen.getByText('NEXT COUNTRY')).toBeOnTheScreen();
+    // The count, the legend and the continents left this screen.
     expect(screen.queryByTestId('resumo-vistos')).toBeNull();
     expect(screen.queryByText('POR CONTINENTE')).toBeNull();
     expect(screen.queryByText('Já vi')).toBeNull();
