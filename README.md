@@ -3,13 +3,14 @@
 An Android app (Expo / React Native, TypeScript) that keeps track of the countries you have
 already watched videos about, on a globe, and draws the next one to watch.
 
-- The **Mapa** tab is a globe: drag to turn it, pinch or double tap to zoom, tap a country to open
-  its card and mark it as seen. Seen countries are amber. Above and below the globe: how many of
-  the 195 countries were seen, in all and by continent.
+- The first screen is a globe and two buttons: drag to turn it, pinch or double tap to zoom, tap
+  a country to open its card and mark it as seen. Seen countries are amber.
 - **Sortear próximo país** asks for a continent (or all of them), spins the globe and stops on a
   country not seen yet.
-- **Países** lists every country, with a search and a continent filter; **Vistos** lists the ones
-  already seen, newest first. Touching a country in a list flies the globe to it.
+- The list button opens the countries: a search and two icon menus, one for every country or
+  only the seen ones, one for the continent. Over the seen ones, newest first, sits the progress:
+  how many of the 195 countries were seen, in all and by continent. Touching a country flies the
+  globe to it.
 - Animations: the globe spinning for the draw, a country lighting up when it is marked, the
   flight to a country, the seen countries lighting up one by one when the app opens, and a notice
   when a continent is completed. They follow Android's "remove animations" setting.
@@ -63,14 +64,14 @@ signed that way cannot later be updated by one signed with the release key).
 ## Layout
 
 - `app/`: the routes (Expo Router). Each file only points at a screen in `src/`.
-- `src/features/`: the screens, by area: `mapa` (the tab with the globe), `globo` (drawing,
-  touch and animations of the globe), `pais` (a country's card), `sorteio` (the continent screen
-  and the result) and `lista` (the Países and Vistos tabs).
+- `src/features/`: the screens, by area: `mapa` (the first screen, with the globe), `globo`
+  (drawing, touch and animations of the globe), `pais` (a country's card), `sorteio` (the
+  continent screen and the result) and `lista` (the list of countries and the progress).
 - `src/domain/`: pure rules, unit-tested: the draw, the progress, the search, the formats.
 - `src/db/`, `drizzle/`: the SQLite table of seen countries (Drizzle) and its migrations.
 - `src/state/`: the seen countries in memory, and the requests other screens make to the map.
-- `src/data/`: the generated country outlines and country list.
-- `src/theme/`, `src/ui/`, `src/navigation/`: colours and type, shared components, the tab bar.
+- `src/data/`: the generated country outlines, country list and continent silhouettes.
+- `src/theme/`, `src/ui/`: colours and type, shared components.
 - `scripts/`, `plugins/`: build helpers and the config plugin for release signing.
 
 ## Data

@@ -5,7 +5,9 @@ import { colors, fontFamilies, spacing } from '@/theme/tokens';
 import { AppText } from '@/ui/AppText';
 import { ProgressBar } from '@/ui/ProgressBar';
 
-/** One line per continent: its name, a bar and "3 de 54". */
+import { ContinenteIcon } from './ContinenteIcon';
+
+/** One line per continent: its silhouette, its name, a bar and "3 de 54". */
 export function Continentes({ progresso }: { progresso: Progresso }) {
   return (
     <View style={styles.list} pointerEvents="none">
@@ -14,6 +16,7 @@ export function Continentes({ progresso }: { progresso: Progresso }) {
       </AppText>
       {progresso.porContinente.map((item) => (
         <View key={item.id} style={styles.row} testID={`continente-${item.id}`}>
+          <ContinenteIcon id={item.id} color={colors.textMuted} />
           <AppText variant="body" numberOfLines={1} style={styles.name}>
             {item.nome}
           </AppText>
@@ -29,7 +32,7 @@ export function Continentes({ progresso }: { progresso: Progresso }) {
 
 const styles = StyleSheet.create({
   list: { paddingHorizontal: spacing.xl, gap: 6 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, height: 20 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, height: 24 },
   name: { width: 166, fontFamily: fontFamilies.medium, fontSize: 14, lineHeight: 20 },
   count: {
     width: 52,

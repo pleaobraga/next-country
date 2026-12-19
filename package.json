@@ -13,7 +13,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "icons": "node scripts/build-icons.mjs",
-    "world": "node scripts/build-world.mjs && node scripts/build-countries.mjs",
+    "world": "node scripts/build-world.mjs && node scripts/build-countries.mjs && node scripts/build-continent-icons.mjs",
     "prepare": "husky"
   },
   "packageManager": "pnpm@12.15.0",

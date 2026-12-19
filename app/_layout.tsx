@@ -39,7 +39,8 @@ export default function RootLayout() {
                 contentStyle: { backgroundColor: colors.background },
               }}
             >
-              <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="index" />
+              <Stack.Screen name="paises" options={{ animation: 'slide_from_right' }} />
               <Stack.Screen name="sortear" options={{ animation: 'slide_from_bottom' }} />
             </Stack>
           </PedidosProvider>

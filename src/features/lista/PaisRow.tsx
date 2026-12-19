@@ -1,4 +1,4 @@
-import { Check } from 'lucide-react-native';
+import { CalendarDays, Check } from 'lucide-react-native';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { formatarDataCurta } from '@/domain/formatos';
@@ -14,7 +14,7 @@ type Props = {
   onPress: (pais: Pais) => void;
 };
 
-/** A country in a list: a check when it was seen, its name and when. */
+/** A country in a list: a check when it was seen, its name, and a calendar with the day. */
 export function PaisRow({ pais, vistoEm, onPress }: Props) {
   const visto = vistoEm !== undefined;
   const nota = visto ? `visto em ${formatarDataCurta(vistoEm)}` : pais.soberano ? '' : 'território';
@@ -36,7 +36,14 @@ export function PaisRow({ pais, vistoEm, onPress }: Props) {
       <AppText variant="bodyStrong" numberOfLines={1} style={styles.name}>
         {pais.nome}
       </AppText>
-      {nota ? (
+      {visto ? (
+        <View style={styles.when}>
+          <CalendarDays size={15} color={colors.textMuted} />
+          <AppText variant="body" color={colors.textMuted} style={styles.note}>
+            {formatarDataCurta(vistoEm)}
+          </AppText>
+        </View>
+      ) : nota ? (
         <AppText variant="body" color={colors.textMuted} style={styles.note}>
           {nota}
         </AppText>
@@ -60,5 +67,6 @@ const styles = StyleSheet.create({
   seen: { backgroundColor: colors.accent },
   unseen: { borderWidth: 2, borderColor: colors.ring },
   name: { flex: 1 },
-  note: { fontSize: 14, lineHeight: 18 },
+  when: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  note: { fontSize: 14, lineHeight: 18, fontVariant: ['tabular-nums'] },
 });

@@ -6,7 +6,7 @@ import { colors } from '@/theme/tokens';
 
 type Props = { children: ReactNode; testID?: string };
 
-/** The frame of a tab's screen: the app background, clear of the status bar. */
+/** The frame of a screen: the app background, clear of the status bar. */
 export function Screen({ children, testID }: Props) {
   const { top } = useSafeAreaInsets();
   return (

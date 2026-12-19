@@ -2,7 +2,6 @@
 export const colors = {
   background: '#0E1A2B',
   surface: '#16263C',
-  tabBar: '#101E32',
   line: '#2A3D5A',
   lineSoft: '#22344F',
   lineStrong: '#3A5174',
@@ -58,7 +57,7 @@ export const fontFamilies = {
 } as const;
 
 export const typography = {
-  /** The app name on the map and the title of a tab. */
+  /** A large title, as "SORTEANDO…" over the globe. */
   title: { fontFamily: fontFamilies.condensedBold, fontSize: 30, lineHeight: 32, letterSpacing: 1 },
   /** The name of the country that was drawn. */
   display: { fontFamily: fontFamilies.condensedBold, fontSize: 64, lineHeight: 62 },

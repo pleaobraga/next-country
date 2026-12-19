@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ChevronLeft, Search, Shuffle, Trophy, X } from 'lucide-react-native';
+import { ChevronLeft, List, Shuffle, Trophy, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, {
@@ -32,7 +32,6 @@ import {
 } from '@/features/globo/motion';
 import { PaisSheet } from '@/features/pais/PaisSheet';
 import { ResultadoSheet } from '@/features/sorteio/ResultadoSheet';
-import { useTabBarHidden } from '@/navigation/TabBarVisibility';
 import { usePedidos } from '@/state/PedidosProvider';
 import { useVistos } from '@/state/VistosProvider';
 import { colors, durations, radius, spacing } from '@/theme/tokens';
@@ -40,10 +39,7 @@ import { AppText } from '@/ui/AppText';
 import { Button } from '@/ui/Button';
 import { IconButton } from '@/ui/IconButton';
 
-import { Continentes } from './Continentes';
-import { Resumo } from './Resumo';
-
-/** What the screen is showing: the map with its numbers, or the globe on the whole screen. */
+/** What the screen is showing: the globe with its two buttons, or a country over it. */
 type Modo =
   | { tipo: 'mapa' }
   /** A country picked on the globe or in a list, with its card. */
@@ -52,8 +48,12 @@ type Modo =
   | { tipo: 'sorteando'; id: string; filtro: Filtro }
   | { tipo: 'sorteado'; id: string; filtro: Filtro };
 
-/** Room kept for the card at the bottom when the globe takes the screen. */
+/** Room kept for the card at the bottom when the globe moves up for a country. */
 const SHEET_ROOM = 340;
+/** How far past each side of the screen the box of the resting globe goes: it is drawn large. */
+const HOME_OVERHANG = 60;
+/** Room kept at the bottom for the draw button, with its margins. */
+const DRAW_ROOM = 88;
 /** How long a marked country keeps the screen before the map comes back, in ms. */
 const AFTER_MARK = 750;
 /** How long the notice of a completed continent stays, in ms. */
@@ -72,8 +72,8 @@ const MIDDLE_OF: Record<ContinenteId, { lon: number; lat: number }> = {
 const NONE: readonly string[] = [];
 
 /**
- * The Mapa tab: the globe with the seen countries lit, how many were seen, and the button that
- * draws the next one. A country's card and the draw's result take the whole screen over it.
+ * The first screen: the globe with the seen countries lit, a button that opens the list and the
+ * button that draws the next country. A country's card and the draw's result come over it.
  */
 export function MapaScreen() {
   const insets = useSafeAreaInsets();
@@ -89,8 +89,6 @@ export function MapaScreen() {
   /** The last country in focus: kept after its card closes, for the wave that leaves it. */
   const [focoId, setFocoId] = useState<string | null>(null);
   const [canvas, setCanvas] = useState<{ width: number; height: number } | null>(null);
-  const [home, setHome] = useState<Rect | null>(null);
-  const [homeHeight, setHomeHeight] = useState<number | null>(null);
   const [completo, setCompleto] = useState<ContinenteId | null>(null);
   /** Counts the draws and closings, so a spin that ends after the screen moved on is ignored. */
   const vez = useRef(0);
@@ -105,6 +103,15 @@ export function MapaScreen() {
         : NONE,
     [completo],
   );
+  const home: Rect = useMemo(
+    () => ({
+      x: -HOME_OVERHANG,
+      y: insets.top,
+      width: frame.width + 2 * HOME_OVERHANG,
+      height: Math.max(180, frame.height - insets.top - insets.bottom - DRAW_ROOM),
+    }),
+    [frame.width, frame.height, insets.top, insets.bottom],
+  );
   const focus: Rect = useMemo(
     () => ({
       x: 0,
@@ -114,8 +121,6 @@ export function MapaScreen() {
     }),
     [frame.width, frame.height, insets.top, insets.bottom],
   );
-
-  useTabBarHidden(modo.tipo !== 'mapa');
 
   const later = useCallback((run: () => void, ms: number) => {
     timers.current.push(setTimeout(run, ms));
@@ -262,21 +267,8 @@ export function MapaScreen() {
 
   const measureCanvas = (event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
-    // The map's layout keeps the height it has with the tab bar showing, so it does not stretch
-    // while it fades out under a card.
-    if (modo.tipo === 'mapa') setHomeHeight(height);
     setCanvas((now) =>
       now && now.width === width && now.height === height ? now : { width, height },
-    );
-  };
-  const measureHome = (event: LayoutChangeEvent) => {
-    // Only while the map is showing: with the tab bar hidden this box has another size.
-    if (modo.tipo !== 'mapa') return;
-    const { x, y, width, height } = event.nativeEvent.layout;
-    setHome((now) =>
-      now && now.x === x && now.y === y && now.width === width && now.height === height
-        ? now
-        : { x, y, width, height },
     );
   };
 
@@ -293,7 +285,7 @@ export function MapaScreen() {
 
   return (
     <View style={styles.root} onLayout={measureCanvas} testID="mapa-screen">
-      {canvas && home ? (
+      {canvas ? (
         <Globe
           low={worlds.low}
           high={worlds.high}
@@ -312,48 +304,21 @@ export function MapaScreen() {
       ) : null}
 
       <Animated.View
-        style={[
-          styles.home,
-          { paddingTop: insets.top },
-          homeHeight === null ? styles.homeFill : { height: homeHeight },
-          homeStyle,
-        ]}
+        style={[StyleSheet.absoluteFill, homeStyle]}
         pointerEvents={noMapa ? 'box-none' : 'none'}
         testID="mapa-home"
       >
-        <View style={styles.header}>
-          <AppText variant="title" style={styles.brand}>
-            NEXT COUNTRY
-          </AppText>
+        <View style={[styles.list, { top: insets.top + spacing.sm }]}>
           <IconButton
-            label="Buscar país"
-            onPress={() => router.navigate({ pathname: '/paises', params: { busca: '1' } })}
-            testID="mapa-buscar"
+            label="Abrir a lista de países"
+            onPress={() => router.push('/paises')}
+            filled
+            testID="mapa-lista"
           >
-            <Search size={22} color={colors.text} />
+            <List size={22} color={colors.text} />
           </IconButton>
         </View>
-        <Resumo progresso={progresso} />
-        <View style={styles.globe} onLayout={measureHome} pointerEvents="none" testID="globe-box" />
-        <View style={styles.legend} pointerEvents="none">
-          <View style={styles.legendItem}>
-            <View style={[styles.swatch, { backgroundColor: colors.seen }]} />
-            <AppText variant="caption" color={colors.textMuted}>
-              Já vi
-            </AppText>
-          </View>
-          <View style={styles.legendItem}>
-            <View style={[styles.swatch, styles.swatchUnseen]} />
-            <AppText variant="caption" color={colors.textMuted}>
-              Ainda não vi
-            </AppText>
-          </View>
-          <AppText variant="caption" color={colors.textMuted}>
-            Arraste para girar
-          </AppText>
-        </View>
-        <Continentes progresso={progresso} />
-        <View style={styles.draw}>
+        <View style={[styles.draw, { bottom: insets.bottom + spacing.lg }]}>
           <Button
             label="Sortear próximo país"
             onPress={() => router.push('/sortear')}
@@ -458,28 +423,8 @@ export function MapaScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
-  home: { position: 'absolute', left: 0, right: 0, top: 0 },
-  homeFill: { bottom: 0 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingLeft: spacing.xl,
-    paddingRight: spacing.sm,
-    paddingTop: spacing.xs,
-  },
-  brand: { fontSize: 22, lineHeight: 26, letterSpacing: 2 },
-  globe: { flex: 1 },
-  legend: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: spacing.lg,
-    paddingBottom: spacing.sm,
-  },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  swatch: { width: 10, height: 10, borderRadius: 3 },
-  swatchUnseen: { backgroundColor: colors.land, borderWidth: 1, borderColor: colors.textMuted },
-  draw: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.md },
+  list: { position: 'absolute', right: spacing.sm },
+  draw: { position: 'absolute', left: spacing.xl, right: spacing.xl },
   top: {
     position: 'absolute',
     left: spacing.sm,
