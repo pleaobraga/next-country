@@ -35,7 +35,7 @@ the phone. The interface is in Brazilian Portuguese; code, comments and commit m
 - `motion.ts` holds every animation of the globe. Movement uses Reanimated's default, which jumps
   to the end when Android has animations off; only fades are marked `ReduceMotion.Never`.
 - The first screen (`MapaScreen`) keeps one canvas the size of the screen. The globe rests in a
-  box wider than the screen (`home`, worked out from the screen's frame) and moves to the top
+  box as wide as the screen (`home`, worked out from the screen's frame), so all of it shows, and moves to the top
   (`focus`) for a country's card and for the draw; `focusT` goes from 0 to 1 between the two.
 - There are no tabs: `app/` is a stack of the globe, the list (`paises`) and the continent
   picker (`sortear`). Nothing permanent goes on the first screen besides its two buttons.

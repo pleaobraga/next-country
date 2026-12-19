@@ -86,7 +86,8 @@ Covered by the list tests of task 3.
       `opens the continent screen from the draw button and the list from its button`
       (`router.push('/paises')`); the globe test fires only the screen's layout; the card tests stop
       reading the count.
-- [ ] Implement: `HOME_OVERHANG = 60`, `DRAW_ROOM = 84`,
+- [ ] Implement (the overhang was dropped later: `home` is as wide as the screen):
+      `HOME_OVERHANG = 60`, `DRAW_ROOM = 84`,
       `home = { x: -HOME_OVERHANG, y: insets.top, width: frame.width + 2 * HOME_OVERHANG,
 height: frame.height - insets.top - insets.bottom - DRAW_ROOM }`; a filled `IconButton`
       `mapa-lista` at the top right; the draw button anchored `insets.bottom + 16` from the bottom.

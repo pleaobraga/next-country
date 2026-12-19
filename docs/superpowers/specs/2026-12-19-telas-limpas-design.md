@@ -1,6 +1,8 @@
 # Cleaner screens: design
 
 Validated by the user on 2026-12-19, on the board "Next Country telas" (artboards 1 and 5 to 8).
+Changed the same day, after the user saw it on the emulator: the whole globe fits on the first
+screen instead of passing its sides.
 
 ## Why
 
@@ -26,7 +28,7 @@ cleaner, then for icons with menus in place of rows of text controls on the list
 
 ## What the user sees
 
-**First screen.** The globe, larger than the screen (it passes the sides by about 45 dp), centred
+**First screen.** The whole globe, almost as wide as the screen, centred
 in the room above the draw button. A round list button at the top right. "Sortear próximo país"
 at the bottom. No title, no magnifier, no count, no legend, no continents, no tab bar. Touch,
 drag, double tap and the draw work as before. Both buttons fade out while a card or the draw is

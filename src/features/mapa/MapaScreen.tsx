@@ -50,8 +50,6 @@ type Modo =
 
 /** Room kept for the card at the bottom when the globe moves up for a country. */
 const SHEET_ROOM = 340;
-/** How far past each side of the screen the box of the resting globe goes: it is drawn large. */
-const HOME_OVERHANG = 60;
 /** Room kept at the bottom for the draw button, with its margins. */
 const DRAW_ROOM = 88;
 /** How long a marked country keeps the screen before the map comes back, in ms. */
@@ -105,9 +103,10 @@ export function MapaScreen() {
   );
   const home: Rect = useMemo(
     () => ({
-      x: -HOME_OVERHANG,
+      // As wide as the screen: the whole globe shows, with a little air at the sides.
+      x: 0,
       y: insets.top,
-      width: frame.width + 2 * HOME_OVERHANG,
+      width: frame.width,
       height: Math.max(180, frame.height - insets.top - insets.bottom - DRAW_ROOM),
     }),
     [frame.width, frame.height, insets.top, insets.bottom],
