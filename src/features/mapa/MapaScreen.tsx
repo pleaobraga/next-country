@@ -160,9 +160,12 @@ export function MapaScreen() {
     vez.current++;
     setModo({ tipo: 'mapa' });
     setFocus(values, false);
-    zoomOut(values);
+    // With a continent picked the globe goes back to it: a country elsewhere would leave only
+    // dimmed land in view.
+    if (continente === 'todos') zoomOut(values);
+    else turnTo(values, MIDDLE_OF[continente]);
     showFocus(values, 'none');
-  }, [values]);
+  }, [continente, values]);
 
   const abrirPais = useCallback(
     (id: string) => {

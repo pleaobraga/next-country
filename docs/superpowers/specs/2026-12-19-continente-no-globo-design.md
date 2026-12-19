@@ -35,7 +35,8 @@ other countries back; the globe stays turned where it is.
 
 Everything else works as before with a continent picked: drag, zoom, touching any country (also
 one outside the continent) and the draw. The dimming gives way while a country's card or the draw
-is on the screen, and comes back with the first screen.
+is on the screen, and comes back with the first screen. On the way back the globe turns to the
+picked continent again, so a country seen elsewhere does not leave only dimmed land in view.
 
 When a continent is completed while another one is picked, the pick gives way: the globe turns to
 the completed continent, which shines without being dimmed. Completing the picked continent keeps
