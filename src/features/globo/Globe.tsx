@@ -227,13 +227,18 @@ export function Globe({
     const glowBuilder = Skia.PathBuilder.Make();
     glowBuilder.setFillType(FillType.EvenOdd);
     if (glow.get() > 0) traceCountries(glowBuilder, world, list.glow, view);
-    // The whole sphere with the picked continent cut out of it: what gets dimmed.
+    // The picked continent, which gets brighter, and the whole sphere with it cut out, which
+    // gets dimmed.
+    const litBuilder = Skia.PathBuilder.Make();
+    litBuilder.setFillType(FillType.EvenOdd);
     const dimBuilder = Skia.PathBuilder.Make();
     dimBuilder.setFillType(FillType.EvenOdd);
     const dimming = dim.get() > 0 && list.lit.length > 0;
+    if (dimming) traceCountries(litBuilder, world, list.lit, view);
+    const litPath = litBuilder.detach();
     if (dimming) {
       dimBuilder.addCircle(spot.cx, spot.cy, radius);
-      traceCountries(dimBuilder, world, list.lit, view);
+      dimBuilder.addPath(litPath);
     }
 
     // Countries too small to see get a dot; the ones not seen yet only when zoomed in.
@@ -276,6 +281,7 @@ export function Globe({
       seen: seenBuilder.detach(),
       focus: focusBuilder.detach(),
       glow: glowBuilder.detach(),
+      lit: litPath,
       dim: dimBuilder.detach(),
       seenDots: seenDots.detach(),
       dimmedDots: dimmedDots.detach(),
@@ -289,6 +295,7 @@ export function Globe({
   const seenPath = useDerivedValue(() => frame.get().seen);
   const focusPath = useDerivedValue(() => frame.get().focus);
   const glowPath = useDerivedValue(() => frame.get().glow);
+  const litPath = useDerivedValue(() => frame.get().lit);
   const dimPath = useDerivedValue(() => frame.get().dim);
   const seenDotsPath = useDerivedValue(() => frame.get().seenDots);
   const dimmedDotsPath = useDerivedValue(() => frame.get().dimmedDots);
@@ -309,8 +316,9 @@ export function Globe({
   const pulseWidth = useDerivedValue(() => 2 + pulse.get() * 22);
   const pulseOpacity = useDerivedValue(() => (pulse.get() >= 1 ? 0 : 0.85 * (1 - pulse.get())));
   const glowFill = useDerivedValue(() => glow.get() * 0.3);
-  // The dimming gives way while a country has the screen.
-  const dimCover = useDerivedValue(() => dim.get() * DIM_COVER * (1 - focusT.get()));
+  // The picked continent stands out less and less as a country takes the screen.
+  const litShow = useDerivedValue(() => dim.get() * (1 - focusT.get()));
+  const dimCover = useDerivedValue(() => litShow.get() * DIM_COVER);
 
   /** Whether a touch is on the part of the canvas the globe has to itself. */
   const reaches = (x: number, y: number) => {
@@ -399,6 +407,8 @@ export function Globe({
           <Circle cx={cx} cy={cy} r={radius} color={colors.sphere} />
           <Path path={landPath} color={colors.land} />
           <Path path={landPath} {...border} />
+          <Path path={litPath} color={colors.lineStrong} opacity={litShow} />
+          <Path path={litPath} {...border} opacity={litShow} />
           <Path path={unseenDotsPath} color={colors.dot} />
           <Path path={seenPath} color={colors.seen} />
           <Path path={seenPath} {...border} />
