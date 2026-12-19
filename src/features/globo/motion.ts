@@ -24,18 +24,40 @@ export function zoomFor(pais: Pais): number {
   return Math.max(1.3, Math.min(MAX_ZOOM - 3, 0.5 / Math.sin(pais.raio * RAD)));
 }
 
-const latOf = (pais: Pais) => Math.max(-MAX_LAT, Math.min(MAX_LAT, pais.lat * RAD));
+const latOf = (place: { lat: number }) => Math.max(-MAX_LAT, Math.min(MAX_LAT, place.lat * RAD));
+
+/**
+ * How far to turn, in radians, from the longitude the globe is at to `target`, going the shorter
+ * way round. `current` may have whole turns in it (the draw leaves them): they are kept.
+ */
+export function shorterTurn(current: number, target: number): number {
+  let turn = (target - current) % TURN;
+  if (turn > Math.PI) turn -= TURN;
+  if (turn < -Math.PI) turn += TURN;
+  return turn;
+}
 
 /** Turns the globe to a country by the shorter way and zooms in on it. */
 export function flyTo(values: GlobeValues, pais: Pais, duration: number = durations.fly): void {
   const current = values.lon.get();
-  let turn = (pais.lon * RAD - current) % TURN;
-  if (turn > Math.PI) turn -= TURN;
-  if (turn < -Math.PI) turn += TURN;
   const config = { duration, easing: Easing.inOut(Easing.cubic) };
-  values.lon.set(withTiming(current + turn, config));
+  values.lon.set(withTiming(current + shorterTurn(current, pais.lon * RAD), config));
   values.lat.set(withTiming(latOf(pais), config));
   values.zoom.set(withTiming(zoomFor(pais), config));
+}
+
+/** Turns the whole globe, by the shorter way, until a place (in degrees) faces the viewer. */
+export function turnTo(values: GlobeValues, place: { lon: number; lat: number }): void {
+  const current = values.lon.get();
+  const config = { duration: durations.fly, easing: Easing.inOut(Easing.cubic) };
+  values.lon.set(withTiming(current + shorterTurn(current, place.lon * RAD), config));
+  values.lat.set(withTiming(latOf(place), config));
+  values.zoom.set(withTiming(1, config));
+}
+
+/** Dims the countries outside the picked continent, or brings them back. */
+export function setDim(values: GlobeValues, on: boolean): void {
+  values.dim.set(withTiming(on ? 1 : 0, { ...fade, duration: 350 }));
 }
 
 /**

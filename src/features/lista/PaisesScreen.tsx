@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PAISES, SOBERANOS } from '@/data/paises';
 import { buscarPaises, ordenarVistos } from '@/domain/busca';
 import { contarPaises } from '@/domain/formatos';
-import { CONTINENTES, TODOS, type Filtro, type Pais } from '@/domain/paises';
+import type { Filtro, Pais } from '@/domain/paises';
 import { calcularProgresso } from '@/domain/progresso';
 import { usePedidos } from '@/state/PedidosProvider';
 import { useVistos } from '@/state/VistosProvider';
@@ -19,8 +19,8 @@ import { Menu, type MenuOption } from '@/ui/Menu';
 import { MenuButton } from '@/ui/MenuButton';
 import { Screen } from '@/ui/Screen';
 
-import { ContinenteIcon } from './ContinenteIcon';
 import { Continentes } from './Continentes';
+import { OPCOES_DE_CONTINENTE } from './opcoesDeContinente';
 import { PAIS_ROW_HEIGHT, PaisRow } from './PaisRow';
 import { Resumo } from './Resumo';
 
@@ -30,15 +30,6 @@ type Mostrar = 'todos' | 'vistos';
 const MOSTRAR: readonly MenuOption<Mostrar>[] = [
   { id: 'todos', label: 'Todos os países', icon: (color) => <List size={20} color={color} /> },
   { id: 'vistos', label: 'Só os vistos', icon: (color) => <CircleCheck size={20} color={color} /> },
-];
-
-const ONDE: readonly MenuOption<Filtro>[] = [
-  { id: 'todos', label: TODOS.nome, icon: (color) => <Globe size={20} color={color} /> },
-  ...CONTINENTES.map((continente) => ({
-    id: continente.id,
-    label: continente.nome,
-    icon: (color: string) => <ContinenteIcon id={continente.id} color={color} />,
-  })),
 ];
 
 /** The gaps of the top row: the menus hang under their buttons. */
@@ -220,7 +211,7 @@ export function PaisesScreen() {
       {menu === 'onde' ? (
         <Menu
           label="Continente"
-          options={ONDE}
+          options={OPCOES_DE_CONTINENTE}
           chosen={filtro}
           onChoose={(id) => {
             setFiltro(id);

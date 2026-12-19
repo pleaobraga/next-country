@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { ChevronLeft, List, Shuffle, Trophy, X } from 'lucide-react-native';
+import { ChevronLeft, Globe as GlobeIcon, List, Shuffle, Trophy, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import Animated, {
@@ -24,12 +24,15 @@ import {
   flyTo,
   pulse,
   reveal,
+  setDim,
   setFocus,
   shine,
   showFocus,
   spinTo,
+  turnTo,
   zoomOut,
 } from '@/features/globo/motion';
+import { OPCOES_DE_CONTINENTE } from '@/features/lista/opcoesDeContinente';
 import { PaisSheet } from '@/features/pais/PaisSheet';
 import { ResultadoSheet } from '@/features/sorteio/ResultadoSheet';
 import { usePedidos } from '@/state/PedidosProvider';
@@ -39,6 +42,7 @@ import { AppText } from '@/ui/AppText';
 import { MIN_TOUCH } from '@/ui/layout';
 import { Button } from '@/ui/Button';
 import { IconButton } from '@/ui/IconButton';
+import { Menu } from '@/ui/Menu';
 
 /** What the screen is showing: the globe with its two buttons, or a country over it. */
 type Modo =
@@ -53,6 +57,8 @@ type Modo =
 const SHEET_ROOM = 340;
 /** Room kept at the bottom for the draw button, with its margins. */
 const DRAW_ROOM = 88;
+/** The gap between the two buttons at the top, and between them and the menu under them. */
+const BUTTON_GAP = 4;
 /** How long a marked country keeps the screen before the map comes back, in ms. */
 const AFTER_MARK = 750;
 /** How long the notice of a completed continent stays, in ms. */
@@ -89,6 +95,11 @@ export function MapaScreen() {
   const [focoId, setFocoId] = useState<string | null>(null);
   const [canvas, setCanvas] = useState<{ width: number; height: number } | null>(null);
   const [completo, setCompleto] = useState<ContinenteId | null>(null);
+  /** The continent picked on this screen: the globe faces it and the rest is dimmed. */
+  const [continente, setContinente] = useState<Filtro>('todos');
+  /** The last continent picked: it stays cut out of the dimming while that fades away. */
+  const [iluminado, setIluminado] = useState<ContinenteId | null>(null);
+  const [menuAberto, setMenuAberto] = useState(false);
   /** Counts the draws and closings, so a spin that ends after the screen moved on is ignored. */
   const vez = useRef(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -101,6 +112,13 @@ export function MapaScreen() {
         ? SOBERANOS.filter((pais) => pais.continente === completo).map((pais) => pais.id)
         : NONE,
     [completo],
+  );
+  const litIds = useMemo(
+    () =>
+      iluminado
+        ? PAISES.filter((pais) => pais.continente === iluminado).map((pais) => pais.id)
+        : NONE,
+    [iluminado],
   );
   const home: Rect = useMemo(
     () => ({
@@ -151,6 +169,7 @@ export function MapaScreen() {
       const pais = paisPorId(id);
       if (!pais) return;
       vez.current++;
+      setMenuAberto(false);
       setFocoId(id);
       setModo({ tipo: 'pais', id });
       setFocus(values, true);
@@ -168,6 +187,7 @@ export function MapaScreen() {
         return;
       }
       const estaVez = ++vez.current;
+      setMenuAberto(false);
       setFocoId(pais.id);
       setModo({ tipo: 'sorteando', id: pais.id, filtro });
       setFocus(values, true);
@@ -182,16 +202,39 @@ export function MapaScreen() {
     [values, vistos, voltarAoMapa],
   );
 
+  const fecharMenu = useCallback(() => setMenuAberto(false), []);
+
+  /** Turns the globe to the continent picked in the menu and dims the others, or brings them back. */
+  const escolherContinente = useCallback(
+    (id: Filtro) => {
+      setMenuAberto(false);
+      setContinente(id);
+      if (id === 'todos') {
+        setDim(values, false);
+        return;
+      }
+      setIluminado(id);
+      turnTo(values, MIDDLE_OF[id]);
+      setDim(values, true);
+    },
+    [values],
+  );
+
   /** Shows a continent that was just completed: the globe turns to it and its outline shines. */
   const comemorar = useCallback(
-    (continente: ContinenteId) => {
-      setCompleto(continente);
-      flyTo(values, { ...SOBERANOS[0]!, ...MIDDLE_OF[continente], raio: 24 });
+    (feito: ContinenteId) => {
+      setCompleto(feito);
+      // Another continent was picked: the pick gives way, so the one that shines is not dimmed.
+      if (continente !== 'todos' && continente !== feito) {
+        setContinente('todos');
+        setDim(values, false);
+      }
+      flyTo(values, { ...SOBERANOS[0]!, ...MIDDLE_OF[feito], raio: 24 });
       shine(values);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      later(() => setCompleto((atual) => (atual === continente ? null : atual)), CELEBRATION);
+      later(() => setCompleto((atual) => (atual === feito ? null : atual)), CELEBRATION);
     },
-    [later, values],
+    [continente, later, values],
   );
 
   /** Marks the country in focus. Returns the continent this completed, if any. */
@@ -293,6 +336,7 @@ export function MapaScreen() {
           seen={seen}
           focusId={focoId}
           glowIds={glowIds}
+          litIds={litIds}
           width={canvas.width}
           height={canvas.height}
           home={home}
@@ -310,6 +354,22 @@ export function MapaScreen() {
       >
         <View style={[styles.name, { top: insets.top + spacing.sm }]} pointerEvents="none">
           <AppText variant="title">NEXT COUNTRY</AppText>
+        </View>
+        <View style={[styles.continent, { top: insets.top + spacing.sm }]}>
+          <IconButton
+            label="Escolher o continente"
+            onPress={() => setMenuAberto((aberto) => !aberto)}
+            filled
+            state={menuAberto ? 'open' : continente === 'todos' ? 'idle' : 'active'}
+            testID="mapa-continente"
+          >
+            <GlobeIcon
+              size={22}
+              color={
+                menuAberto ? colors.picked : continente === 'todos' ? colors.text : colors.accent
+              }
+            />
+          </IconButton>
         </View>
         <View style={[styles.list, { top: insets.top + spacing.sm }]}>
           <IconButton
@@ -330,6 +390,20 @@ export function MapaScreen() {
           />
         </View>
       </Animated.View>
+
+      {noMapa && menuAberto ? (
+        <Menu
+          label="Continente"
+          options={OPCOES_DE_CONTINENTE}
+          chosen={continente}
+          onChoose={escolherContinente}
+          onClose={fecharMenu}
+          top={insets.top + spacing.sm + MIN_TOUCH + BUTTON_GAP}
+          right={spacing.sm + 2}
+          width={300}
+          testID="menu-continente"
+        />
+      ) : null}
 
       {noMapa ? null : (
         <View style={[styles.top, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
@@ -428,6 +502,7 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.background },
   // As tall as the list button beside it, so the two sit on one line.
   name: { position: 'absolute', left: spacing.xl, height: MIN_TOUCH, justifyContent: 'center' },
+  continent: { position: 'absolute', right: spacing.sm + MIN_TOUCH + BUTTON_GAP },
   list: { position: 'absolute', right: spacing.sm },
   draw: { position: 'absolute', left: spacing.xl, right: spacing.xl },
   top: {

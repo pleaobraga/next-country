@@ -37,6 +37,13 @@ Everything else works as before with a continent picked: drag, zoom, touching an
 one outside the continent) and the draw. The dimming gives way while a country's card or the draw
 is on the screen, and comes back with the first screen.
 
+When a continent is completed while another one is picked, the pick gives way: the globe turns to
+the completed continent, which shines without being dimmed. Completing the picked continent keeps
+the pick.
+
+Tiny seen countries, drawn as dots, follow their continent: bright inside the picked one, dimmed
+outside it.
+
 A menu closes when an option is picked, when the screen is touched outside it, and on Android's
 back.
 

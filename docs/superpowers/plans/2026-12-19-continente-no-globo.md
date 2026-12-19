@@ -34,9 +34,9 @@ globe draws one more path, the sphere with the lit countries cut out, over the l
 `turnTo(values, place: { lon: number; lat: number })` (degrees; zoom back to 1);
 `setDim(values, on: boolean)`.
 
-- [ ] Test first: `shorterTurn` goes 20° forward from 350° to 10°, 20° back the other way, and
+- [x] Test first: `shorterTurn` goes 20° forward from 350° to 10°, 20° back the other way, and
       keeps the turns already made (from 730° to 20° is +10°).
-- [ ] Run: fails. Implement; `flyTo` uses `shorterTurn`. Run: passes.
+- [x] Run: fails. Implement; `flyTo` uses `shorterTurn`. Run: passes.
 
 ## Task 2: the dim on the globe
 
@@ -45,10 +45,10 @@ globe draws one more path, the sphere with the lit countries cut out, over the l
 **Produces:** `GlobeValues.dim` (0 to 1) and the prop `litIds: readonly string[]` (empty: nothing
 is dimmed).
 
-- [ ] In the frame worklet, when `dim > 0` and there are lit countries: a path with the sphere's
+- [x] In the frame worklet, when `dim > 0` and there are lit countries: a path with the sphere's
       circle and the lit countries, even-odd. Drawn after the seen dots, in the sea's colour, at
       `dim × 0.62 × (1 − focusT)`.
-- [ ] `pnpm typecheck`, and the existing globe tests still pass.
+- [x] `pnpm typecheck`, and the existing globe tests still pass.
 
 ## Task 3: the button and the menu
 
@@ -59,13 +59,13 @@ is dimmed).
 **Produces:** `OPCOES_DE_CONTINENTE: readonly MenuOption<Filtro>[]`, used by both screens;
 `IconButton` takes `state?: 'idle' | 'active' | 'open'` (it reports `selected` and `expanded`).
 
-- [ ] Tests first, in `MapaScreen.test.tsx`:
+- [x] Tests first, in `MapaScreen.test.tsx`:
   - `picks a continent from the globe button's menu and marks the button` (`mapa-continente`,
     `menu-continente-europa`; the menu closes; the button is selected)
   - `goes back to every continent` (`menu-continente-todos`; the button is not selected)
   - `closes the continent menu touched outside` (`menu-fundo`)
   - the first test also expects the button `Escolher o continente`.
-- [ ] Run: fail. Implement: state `continente` (the pick) and `iluminado` (the last continent
+- [x] Run: fail. Implement: state `continente` (the pick) and `iluminado` (the last continent
       picked, which keeps the lit list during the fade out). Run: pass. Commit.
 
 ## Verification

@@ -22,6 +22,7 @@ describe('MapaScreen', () => {
     await renderWithProviders(<MapaScreen />, { db });
 
     expect(screen.getByRole('button', { name: 'Abrir a lista de países' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Escolher o continente' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Sortear próximo país' })).toBeOnTheScreen();
     expect(screen.getByText('NEXT COUNTRY')).toBeOnTheScreen();
     // The count, the legend and the continents left this screen.
@@ -48,6 +49,46 @@ describe('MapaScreen', () => {
 
     await fireEvent.press(screen.getByTestId('mapa-lista'));
     expect(router.push).toHaveBeenLastCalledWith('/paises');
+  });
+
+  it("picks a continent from the globe button's menu and marks the button", async () => {
+    await renderWithProviders(<MapaScreen />);
+    const button = screen.getByTestId('mapa-continente');
+    expect(button).not.toBeSelected();
+    expect(screen.queryByTestId('menu-continente-europa')).toBeNull();
+
+    await fireEvent.press(button);
+    expect(screen.getByTestId('menu-continente-todos')).toBeChecked();
+
+    await fireEvent.press(screen.getByTestId('menu-continente-europa'));
+    expect(screen.queryByTestId('menu-continente-europa')).toBeNull();
+    expect(screen.getByTestId('mapa-continente')).toBeSelected();
+
+    await fireEvent.press(screen.getByTestId('mapa-continente'));
+    expect(screen.getByTestId('menu-continente-europa')).toBeChecked();
+  });
+
+  it('goes back to every continent', async () => {
+    await renderWithProviders(<MapaScreen />);
+    await fireEvent.press(screen.getByTestId('mapa-continente'));
+    await fireEvent.press(screen.getByTestId('menu-continente-asia'));
+
+    await fireEvent.press(screen.getByTestId('mapa-continente'));
+    await fireEvent.press(screen.getByTestId('menu-continente-todos'));
+
+    expect(screen.getByTestId('mapa-continente')).not.toBeSelected();
+  });
+
+  it('closes the continent menu touched outside, and when a draw is asked for', async () => {
+    const { pedir } = await renderWithProviders(<MapaScreen />);
+
+    await fireEvent.press(screen.getByTestId('mapa-continente'));
+    await fireEvent.press(screen.getByTestId('menu-fundo'));
+    expect(screen.queryByTestId('menu-continente-todos')).toBeNull();
+
+    await fireEvent.press(screen.getByTestId('mapa-continente'));
+    await act(async () => pedir({ tipo: 'sorteio', filtro: 'todos' }));
+    expect(screen.queryByTestId('menu-continente-todos')).toBeNull();
   });
 
   it('shows the card of a country asked for, marks it and unmarks it', async () => {

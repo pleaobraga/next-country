@@ -45,6 +45,8 @@ export type GlobeValues = {
   pulse: SharedValue<number>;
   /** How bright the outline of the continent being celebrated is, from 0 to 1. */
   glow: SharedValue<number>;
+  /** How much the countries outside the picked continent are dimmed, from 0 to 1. */
+  dim: SharedValue<number>;
 };
 
 /** Where every country is and how big it looks, for the dots that stand for the tiny ones. */
@@ -70,6 +72,8 @@ const RADIUS_SHARE = 0.47;
 const DOT_BELOW = 3;
 /** How far from a small country a touch still picks it, in canvas units. */
 const TOUCH_SLACK = 14;
+/** How much of the sea's colour covers a country outside the picked continent. */
+const DIM_COVER = 0.62;
 
 /** Starts facing the Atlantic, as on the approved screen, with every seen country lit. */
 export function useGlobeValues(): GlobeValues {
@@ -82,9 +86,10 @@ export function useGlobeValues(): GlobeValues {
   const focusStroke = useSharedValue(0);
   const pulse = useSharedValue(1);
   const glow = useSharedValue(0);
+  const dim = useSharedValue(0);
   return useMemo(
-    () => ({ lon, lat, zoom, focusT, reveal, focusFill, focusStroke, pulse, glow }),
-    [lon, lat, zoom, focusT, reveal, focusFill, focusStroke, pulse, glow],
+    () => ({ lon, lat, zoom, focusT, reveal, focusFill, focusStroke, pulse, glow, dim }),
+    [lon, lat, zoom, focusT, reveal, focusFill, focusStroke, pulse, glow, dim],
   );
 }
 
@@ -108,7 +113,12 @@ function positions(world: World, ids: readonly string[]): Int32Array {
   return Int32Array.from(ids.map((id) => at.get(id) ?? -1).filter((index) => index >= 0));
 }
 
-function lists(world: World, seen: readonly string[], glow: readonly string[]) {
+function lists(
+  world: World,
+  seen: readonly string[],
+  glow: readonly string[],
+  lit: readonly string[],
+) {
   const seenSet = new Set(seen);
   return {
     seen: positions(world, seen),
@@ -117,6 +127,7 @@ function lists(world: World, seen: readonly string[], glow: readonly string[]) {
       world.ids.filter((id) => !seenSet.has(id)),
     ),
     glow: positions(world, glow),
+    lit: positions(world, lit),
   };
 }
 
@@ -131,6 +142,8 @@ type Props = {
   focusId: string | null;
   /** The countries whose outline glows: a continent that was just completed. */
   glowIds: readonly string[];
+  /** The countries that stay bright while `values.dim` dims the rest: a picked continent. */
+  litIds: readonly string[];
   /** Size of the canvas. */
   width: number;
   height: number;
@@ -156,6 +169,7 @@ export function Globe({
   seen,
   focusId,
   glowIds,
+  litIds,
   width,
   height,
   home,
@@ -164,21 +178,23 @@ export function Globe({
   interactive,
   onTap,
 }: Props) {
-  const { lon, lat, zoom, focusT, reveal, focusFill, focusStroke, pulse, glow } = values;
+  const { lon, lat, zoom, focusT, reveal, focusFill, focusStroke, pulse, glow, dim } = values;
 
   const drawn = useMemo(() => {
     const seenSet = new Set(seen);
+    const litSet = new Set(litIds);
     const indexes = places.ids.map((_, index) => index);
     return {
-      low: lists(low, seen, glowIds),
-      high: lists(high, seen, glowIds),
+      low: lists(low, seen, glowIds, litIds),
+      high: lists(high, seen, glowIds, litIds),
       seenDots: Int32Array.from(indexes.filter((index) => seenSet.has(places.ids[index]!))),
+      litPlace: Uint8Array.from(places.ids, (id) => (litSet.has(id) ? 1 : 0)),
       unseenDots: Int32Array.from(indexes.filter((index) => !seenSet.has(places.ids[index]!))),
       focusLow: focusId === null ? -1 : low.ids.indexOf(focusId),
       focusHigh: focusId === null ? -1 : high.ids.indexOf(focusId),
       focusPlace: focusId === null ? -1 : places.ids.indexOf(focusId),
     };
-  }, [low, high, places, seen, glowIds, focusId]);
+  }, [low, high, places, seen, glowIds, litIds, focusId]);
 
   const frame = useDerivedValue(() => {
     const spot = placeGlobe(home, focus, focusT.get());
@@ -211,6 +227,14 @@ export function Globe({
     const glowBuilder = Skia.PathBuilder.Make();
     glowBuilder.setFillType(FillType.EvenOdd);
     if (glow.get() > 0) traceCountries(glowBuilder, world, list.glow, view);
+    // The whole sphere with the picked continent cut out of it: what gets dimmed.
+    const dimBuilder = Skia.PathBuilder.Make();
+    dimBuilder.setFillType(FillType.EvenOdd);
+    const dimming = dim.get() > 0 && list.lit.length > 0;
+    if (dimming) {
+      dimBuilder.addCircle(spot.cx, spot.cy, radius);
+      traceCountries(dimBuilder, world, list.lit, view);
+    }
 
     // Countries too small to see get a dot; the ones not seen yet only when zoomed in.
     const sinLon = Math.sin(view.lon);
@@ -218,6 +242,8 @@ export function Globe({
     const sinLat = Math.sin(view.lat);
     const cosLat = Math.cos(view.lat);
     const seenDots = Skia.PathBuilder.Make();
+    // The seen dots outside the picked continent: drawn under what dims the rest.
+    const dimmedDots = Skia.PathBuilder.Make();
     const unseenDots = Skia.PathBuilder.Make();
     for (let pass = 0; pass < 3; pass++) {
       const dots = pass === 0 ? drawn.seenDots : drawn.unseenDots;
@@ -237,8 +263,10 @@ export function Globe({
         if (y * sinLat + depth * cosLat < 0.05) continue;
         const dotX = spot.cx + radius * (x * cosLon - z * sinLon);
         const dotY = spot.cy - radius * (y * cosLat - depth * sinLat);
-        if (pass === 0) seenDots.addCircle(dotX, dotY, 3);
-        else if (pass === 1) unseenDots.addCircle(dotX, dotY, 2.5);
+        if (pass === 0) {
+          const under = dimming && drawn.litPlace[index] === 0;
+          (under ? dimmedDots : seenDots).addCircle(dotX, dotY, 3);
+        } else if (pass === 1) unseenDots.addCircle(dotX, dotY, 2.5);
         else focusBuilder.addCircle(dotX, dotY, 7);
       }
     }
@@ -248,7 +276,9 @@ export function Globe({
       seen: seenBuilder.detach(),
       focus: focusBuilder.detach(),
       glow: glowBuilder.detach(),
+      dim: dimBuilder.detach(),
       seenDots: seenDots.detach(),
+      dimmedDots: dimmedDots.detach(),
       unseenDots: unseenDots.detach(),
       cx: spot.cx,
       cy: spot.cy,
@@ -259,7 +289,9 @@ export function Globe({
   const seenPath = useDerivedValue(() => frame.get().seen);
   const focusPath = useDerivedValue(() => frame.get().focus);
   const glowPath = useDerivedValue(() => frame.get().glow);
+  const dimPath = useDerivedValue(() => frame.get().dim);
   const seenDotsPath = useDerivedValue(() => frame.get().seenDots);
+  const dimmedDotsPath = useDerivedValue(() => frame.get().dimmedDots);
   const unseenDotsPath = useDerivedValue(() => frame.get().unseenDots);
   const cx = useDerivedValue(() => frame.get().cx);
   const cy = useDerivedValue(() => frame.get().cy);
@@ -277,6 +309,8 @@ export function Globe({
   const pulseWidth = useDerivedValue(() => 2 + pulse.get() * 22);
   const pulseOpacity = useDerivedValue(() => (pulse.get() >= 1 ? 0 : 0.85 * (1 - pulse.get())));
   const glowFill = useDerivedValue(() => glow.get() * 0.3);
+  // The dimming gives way while a country has the screen.
+  const dimCover = useDerivedValue(() => dim.get() * DIM_COVER * (1 - focusT.get()));
 
   /** Whether a touch is on the part of the canvas the globe has to itself. */
   const reaches = (x: number, y: number) => {
@@ -368,6 +402,8 @@ export function Globe({
           <Path path={unseenDotsPath} color={colors.dot} />
           <Path path={seenPath} color={colors.seen} />
           <Path path={seenPath} {...border} />
+          <Path path={dimmedDotsPath} color={colors.seen} />
+          <Path path={dimPath} color={colors.sphere} opacity={dimCover} />
           <Path path={seenDotsPath} color={colors.seen} />
           <Path path={glowPath} color={colors.picked} opacity={glowFill} />
           <Path
