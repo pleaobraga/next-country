@@ -59,7 +59,7 @@ const rowLayout = (_: unknown, index: number) => ({
  */
 export function PaisesScreen() {
   const router = useRouter();
-  const { top } = useSafeAreaInsets();
+  const { top, bottom } = useSafeAreaInsets();
   const { vistos } = useVistos();
   const { pedir } = usePedidos();
   const [texto, setTexto] = useState('');
@@ -169,6 +169,8 @@ export function PaisesScreen() {
             </View>
           ) : undefined
         }
+        // The list ends where Android's navigation buttons begin.
+        style={{ marginBottom: bottom }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
