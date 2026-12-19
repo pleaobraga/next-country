@@ -29,6 +29,7 @@ jest.mock('@shopify/react-native-skia', () => {
       lineTo: () => self,
       close: () => self,
       addCircle: () => self,
+      addPath: () => self,
       setFillType: () => self,
       detach: () => ({}),
     };

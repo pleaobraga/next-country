@@ -68,6 +68,17 @@ describe('MapaScreen', () => {
     expect(screen.getByTestId('menu-continente-europa')).toBeChecked();
   });
 
+  it('keeps drawing the globe with a continent picked', async () => {
+    await renderWithProviders(<MapaScreen />);
+    await fireEvent(screen.getByTestId('mapa-screen'), 'layout', layout(360, 699));
+
+    await fireEvent.press(screen.getByTestId('mapa-continente'));
+    await fireEvent.press(screen.getByTestId('menu-continente-africa'));
+
+    expect(screen.getByTestId('globe')).toBeOnTheScreen();
+    expect(screen.getByTestId('mapa-continente')).toBeSelected();
+  });
+
   it('goes back to every continent', async () => {
     await renderWithProviders(<MapaScreen />);
     await fireEvent.press(screen.getByTestId('mapa-continente'));
