@@ -78,6 +78,8 @@ const TOUCH_SLACK = 14;
 const TINY_SLACK = 10;
 /** A country smaller than this on screen is tiny: a finger cannot aim inside it. */
 const TINY_BELOW = 2 * DOT_BELOW;
+/** The dot of the next country to watch: a country smaller than it is drawn as the dot. */
+const NEXT_DOT = 4;
 /** How far a finger may slide and still be a tap; farther, it is a drag. */
 const TAP_SLIDE = 10;
 /** How far apart, at most, the two taps of a double tap are. */
@@ -85,10 +87,13 @@ const DOUBLE_TAP_SPREAD = 40;
 /** How much of the sea's colour covers a country outside the picked continent. */
 const DIM_COVER = 0.62;
 
-/** Starts facing the Atlantic, as on the approved screen, with every seen country lit. */
-export function useGlobeValues(): GlobeValues {
-  const lon = useSharedValue((-18 * Math.PI) / 180);
-  const lat = useSharedValue((18 * Math.PI) / 180);
+/** The Atlantic, as on the approved screen: where the globe faces when it starts. */
+const START = { lon: -18, lat: 18 };
+
+/** Starts facing `start` (in degrees), with every seen country lit. */
+export function useGlobeValues(start: { lon: number; lat: number } = START): GlobeValues {
+  const lon = useSharedValue((start.lon * Math.PI) / 180);
+  const lat = useSharedValue(Math.max(-MAX_LAT, Math.min(MAX_LAT, (start.lat * Math.PI) / 180)));
   const zoom = useSharedValue(1);
   const focusT = useSharedValue(0);
   const reveal = useSharedValue(EVERY_ONE_LIT);
@@ -150,6 +155,8 @@ type Props = {
   seen: readonly string[];
   /** The country in focus: selected on the map, or the one that was drawn. */
   focusId: string | null;
+  /** The next country to watch, which stays white. */
+  nextId: string | null;
   /** The countries whose outline glows: a continent that was just completed. */
   glowIds: readonly string[];
   /** The countries that stay bright while `values.dim` dims the rest: a picked continent. */
@@ -178,6 +185,7 @@ export function Globe({
   places,
   seen,
   focusId,
+  nextId,
   glowIds,
   litIds,
   width,
@@ -203,8 +211,11 @@ export function Globe({
       focusLow: focusId === null ? -1 : low.ids.indexOf(focusId),
       focusHigh: focusId === null ? -1 : high.ids.indexOf(focusId),
       focusPlace: focusId === null ? -1 : places.ids.indexOf(focusId),
+      nextLow: nextId === null ? -1 : low.ids.indexOf(nextId),
+      nextHigh: nextId === null ? -1 : high.ids.indexOf(nextId),
+      nextPlace: nextId === null ? -1 : places.ids.indexOf(nextId),
     };
-  }, [low, high, places, seen, glowIds, litIds, focusId]);
+  }, [low, high, places, seen, glowIds, litIds, focusId, nextId]);
 
   const frame = useDerivedValue(() => {
     const spot = placeGlobe(home, focus, focusT.get());
@@ -234,6 +245,12 @@ export function Globe({
     focusBuilder.setFillType(FillType.EvenOdd);
     const focusAt = detailed ? drawn.focusHigh : drawn.focusLow;
     if (focusAt >= 0) traceCountries(focusBuilder, world, [focusAt], view);
+    const nextBuilder = Skia.PathBuilder.Make();
+    nextBuilder.setFillType(FillType.EvenOdd);
+    const nextAt = detailed ? drawn.nextHigh : drawn.nextLow;
+    if (nextAt >= 0 && places.size[drawn.nextPlace]! * radius >= NEXT_DOT) {
+      traceCountries(nextBuilder, world, [nextAt], view);
+    }
     const glowBuilder = Skia.PathBuilder.Make();
     glowBuilder.setFillType(FillType.EvenOdd);
     if (glow.get() > 0) traceCountries(glowBuilder, world, list.glow, view);
@@ -260,17 +277,20 @@ export function Globe({
     // The seen dots outside the picked continent: drawn under what dims the rest.
     const dimmedDots = Skia.PathBuilder.Make();
     const unseenDots = Skia.PathBuilder.Make();
-    for (let pass = 0; pass < 3; pass++) {
+    const nextDot = Skia.PathBuilder.Make();
+    // The seen, the unseen, the one in focus and the next one.
+    for (let pass = 0; pass < 4; pass++) {
       const dots = pass === 0 ? drawn.seenDots : drawn.unseenDots;
       if (pass === 1 && !detailed) continue;
       // During the opening the dots wait for the countries to finish lighting up.
       if (pass === 0 && lit < list.seen.length) continue;
-      const count = pass === 2 ? 1 : dots.length;
+      const count = pass >= 2 ? 1 : dots.length;
+      const below = pass === 2 ? 2 * DOT_BELOW : pass === 3 ? NEXT_DOT : DOT_BELOW;
       for (let k = 0; k < count; k++) {
-        const index = pass === 2 ? drawn.focusPlace : dots[k]!;
+        const index = pass === 2 ? drawn.focusPlace : pass === 3 ? drawn.nextPlace : dots[k]!;
         if (index < 0) continue;
         const size = places.size[index]! * radius;
-        if (size >= (pass === 2 ? 2 * DOT_BELOW : DOT_BELOW)) continue;
+        if (size >= below) continue;
         const x = places.xyz[index * 3]!;
         const y = places.xyz[index * 3 + 1]!;
         const z = places.xyz[index * 3 + 2]!;
@@ -278,11 +298,11 @@ export function Globe({
         if (y * sinLat + depth * cosLat < 0.05) continue;
         const dotX = spot.cx + radius * (x * cosLon - z * sinLon);
         const dotY = spot.cy - radius * (y * cosLat - depth * sinLat);
-        if (pass === 0) {
-          const under = dimming && drawn.litPlace[index] === 0;
-          (under ? dimmedDots : seenDots).addCircle(dotX, dotY, 3);
-        } else if (pass === 1) unseenDots.addCircle(dotX, dotY, 2.5);
-        else focusBuilder.addCircle(dotX, dotY, 7);
+        const under = dimming && drawn.litPlace[index] === 0;
+        if (pass === 0) (under ? dimmedDots : seenDots).addCircle(dotX, dotY, 3);
+        else if (pass === 1) unseenDots.addCircle(dotX, dotY, 2.5);
+        else if (pass === 2) focusBuilder.addCircle(dotX, dotY, 7);
+        else (under ? nextBuilder : nextDot).addCircle(dotX, dotY, NEXT_DOT);
       }
     }
 
@@ -290,6 +310,8 @@ export function Globe({
       land: landBuilder.detach(),
       seen: seenBuilder.detach(),
       focus: focusBuilder.detach(),
+      next: nextBuilder.detach(),
+      nextDot: nextDot.detach(),
       glow: glowBuilder.detach(),
       lit: litPath,
       dim: dimBuilder.detach(),
@@ -304,6 +326,8 @@ export function Globe({
   const landPath = useDerivedValue(() => frame.get().land);
   const seenPath = useDerivedValue(() => frame.get().seen);
   const focusPath = useDerivedValue(() => frame.get().focus);
+  const nextPath = useDerivedValue(() => frame.get().next);
+  const nextDotPath = useDerivedValue(() => frame.get().nextDot);
   const glowPath = useDerivedValue(() => frame.get().glow);
   const litPath = useDerivedValue(() => frame.get().lit);
   const dimPath = useDerivedValue(() => frame.get().dim);
@@ -431,9 +455,11 @@ export function Globe({
           <Path path={unseenDotsPath} color={colors.dot} />
           <Path path={seenPath} color={colors.seen} />
           <Path path={seenPath} {...border} />
+          <Path path={nextPath} color={colors.picked} />
           <Path path={dimmedDotsPath} color={colors.seen} />
           <Path path={dimPath} color={colors.sphere} opacity={dimCover} />
           <Path path={seenDotsPath} color={colors.seen} />
+          <Path path={nextDotPath} color={colors.picked} />
           <Path path={glowPath} color={colors.picked} opacity={glowFill} />
           <Path
             path={glowPath}

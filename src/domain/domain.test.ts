@@ -4,6 +4,7 @@ import { getWorlds } from '@/data/world';
 import { buscarPaises, normalizar, ordenarVistos } from './busca';
 import {
   contarPaises,
+  descreverMarcacao,
   formatarDataCurta,
   formatarDataLonga,
   formatarIdiomas,
@@ -206,6 +207,14 @@ describe('formats', () => {
     expect(formatarPopulacao(2_800_000)).toBe('2,8 milhões');
     expect(formatarPopulacao(825_400)).toBe('825 mil');
     expect(formatarPopulacao(640)).toBe('640 habitantes');
+  });
+
+  it('tells a mark from an unmark, with the verb the name asks for', () => {
+    expect(descreverMarcacao('Japão', true)).toBe('Japão entrou nos vistos');
+    expect(descreverMarcacao('Honduras', false)).toBe('Honduras saiu dos vistos');
+    expect(descreverMarcacao('Filipinas', true)).toBe('Filipinas entraram nos vistos');
+    expect(descreverMarcacao('Estados Unidos', false)).toBe('Estados Unidos saíram dos vistos');
+    expect(descreverMarcacao('Ilha de Man', true)).toBe('Ilha de Man entrou nos vistos');
   });
 
   it('joins languages and counts countries', () => {

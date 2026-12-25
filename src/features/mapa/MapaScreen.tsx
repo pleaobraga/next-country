@@ -16,7 +16,8 @@ import { useSafeAreaFrame, useSafeAreaInsets } from 'react-native-safe-area-cont
 import { PAISES, SOBERANOS, paisPorId } from '@/data/paises';
 import { getPlaces, getWorlds } from '@/data/world';
 import { CONTINENTES, TODOS, nomeDoContinente } from '@/domain/paises';
-import type { ContinenteId, Filtro } from '@/domain/paises';
+import type { ContinenteId, Filtro, Pais } from '@/domain/paises';
+import { descreverMarcacao } from '@/domain/formatos';
 import { calcularProgresso, continentesCompletados } from '@/domain/progresso';
 import { sortearPais } from '@/domain/sorteio';
 import { Globe, useGlobeValues, type Rect } from '@/features/globo/Globe';
@@ -35,11 +36,15 @@ import {
 } from '@/features/globo/motion';
 import { OPCOES_DE_CONTINENTE } from '@/features/lista/opcoesDeContinente';
 import { PaisSheet } from '@/features/pais/PaisSheet';
+import { ProximoPais } from '@/features/sorteio/ProximoPais';
 import { ResultadoSheet } from '@/features/sorteio/ResultadoSheet';
 import { usePedidos } from '@/state/PedidosProvider';
+import { useSorteio } from '@/state/SorteioProvider';
+import { useMarcacao } from '@/state/useMarcacao';
 import { useVistos } from '@/state/VistosProvider';
 import { colors, durations, radius, spacing } from '@/theme/tokens';
 import { AppText } from '@/ui/AppText';
+import { Aviso } from '@/ui/Aviso';
 import { MIN_TOUCH } from '@/ui/layout';
 import { Button } from '@/ui/Button';
 import { IconButton } from '@/ui/IconButton';
@@ -63,8 +68,8 @@ const BUTTON_GAP = 4;
 const PILL_HEIGHT = 44;
 /** How long a marked country keeps the screen before the map comes back, in ms. */
 const AFTER_MARK = 750;
-/** How long a country just marked cannot be unmarked, in ms: see `desmarcarNoCartao`. */
-const UNMARK_GUARD = 1000;
+/** How long the result opened from the strip takes to come in, in ms: its buttons wait for it. */
+const RESULT_OPENING = 500;
 /** How long the notice of a completed continent stays, in ms. */
 const CELEBRATION = 5200;
 
@@ -82,7 +87,8 @@ const NONE: readonly string[] = [];
 
 /**
  * The first screen: the app name, the globe with the seen countries lit, a button that opens the
- * list and the button that draws the next country. A country's card and the draw's result come over it.
+ * list and the button that draws the next country, under the one drawn last while it was not seen.
+ * A country's card and the draw's result come over it.
  */
 export function MapaScreen() {
   const insets = useSafeAreaInsets();
@@ -90,9 +96,13 @@ export function MapaScreen() {
   const router = useRouter();
   const worlds = useMemo(() => getWorlds(), []);
   const places = useMemo(() => getPlaces(), []);
-  const values = useGlobeValues();
-  const { vistos, marcar, desmarcar } = useVistos();
+  const { vistos } = useVistos();
+  const { marcar, desmarcar, desfazer, aviso } = useMarcacao();
+  const { proximo, guardarProximo, ultimoContinente } = useSorteio();
   const { assinar } = usePedidos();
+  const paisProximo = proximo !== null && !vistos.has(proximo) ? paisPorId(proximo) : undefined;
+  // With a next country the globe starts turned to it.
+  const values = useGlobeValues(paisProximo);
 
   const [modo, setModo] = useState<Modo>({ tipo: 'mapa' });
   /** The last country in focus: kept after its card closes, for the wave that leaves it. */
@@ -109,6 +119,8 @@ export function MapaScreen() {
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   /** The continent the last mark completed: celebrated as soon as the map is back. */
   const aComemorar = useRef<ContinenteId | null>(null);
+  /** When the strip opened the result, in ms. */
+  const abertoEm = useRef(0);
 
   const progresso = useMemo(() => calcularProgresso(PAISES, vistos), [vistos]);
   const seen = useMemo(() => [...vistos].sort((a, b) => a[1] - b[1]).map(([id]) => id), [vistos]);
@@ -223,8 +235,9 @@ export function MapaScreen() {
   );
 
   const sortear = useCallback(
-    (filtro: Filtro, exceto?: string) => {
-      const pais = sortearPais(SOBERANOS, vistos, filtro, Math.random, exceto);
+    (filtro: Filtro) => {
+      // Another one than the country already waiting to be watched, on the strip or in the result.
+      const pais = sortearPais(SOBERANOS, vistos, filtro, Math.random, proximo ?? undefined);
       if (!pais) {
         voltarAoMapa();
         return;
@@ -239,11 +252,29 @@ export function MapaScreen() {
         if (vez.current !== estaVez) return;
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         showFocus(values, 'lit');
+        guardarProximo(pais.id);
         setModo({ tipo: 'sorteado', id: pais.id, filtro });
       });
     },
-    [values, vistos, voltarAoMapa],
+    [guardarProximo, proximo, values, vistos, voltarAoMapa],
   );
+
+  /** Shows the result of the last draw again, from the strip. */
+  const abrirProximo = useCallback(
+    (pais: Pais) => {
+      vez.current++;
+      abertoEm.current = Date.now();
+      setMenuAberto(false);
+      setFocoId(pais.id);
+      setModo({ tipo: 'sorteado', id: pais.id, filtro: ultimoContinente ?? 'todos' });
+      setFocus(values, true);
+      flyTo(values, pais);
+      showFocus(values, 'lit');
+    },
+    [ultimoContinente, values],
+  );
+  /** Whether a touch in the result is the second one of the double tap on the strip under it. */
+  const resultadoAbrindo = () => Date.now() - abertoEm.current < RESULT_OPENING;
 
   const fecharMenu = useCallback(() => setMenuAberto(false), []);
 
@@ -263,14 +294,18 @@ export function MapaScreen() {
     [values],
   );
 
-  /** Marks the country in focus, and keeps the continent this completed, if any, to celebrate. */
+  /**
+   * Marks the country in focus, and keeps the continent this completed, if any, to celebrate.
+   * Tells whether it was marked: the second touch of a double tap does nothing.
+   */
   const marcarEmFoco = useCallback(
-    (id: string) => {
+    (id: string): boolean => {
       const depois = calcularProgresso(PAISES, new Map(vistos).set(id, Date.now()));
-      marcar(id);
+      if (!marcar(id)) return false;
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       pulse(values);
       aComemorar.current = continentesCompletados(progresso, depois)[0] ?? aComemorar.current;
+      return true;
     },
     [marcar, progresso, values, vistos],
   );
@@ -285,18 +320,18 @@ export function MapaScreen() {
 
   const marcarSorteado = useCallback(
     (id: string) => {
-      // The second touch of a double tap: the country is marked and the map is on its way back.
-      if (vistos.has(id)) return;
-      marcarEmFoco(id);
+      if (!marcarEmFoco(id)) return;
       showFocus(values, 'none');
       voltarLogo();
     },
-    [marcarEmFoco, values, vistos, voltarLogo],
+    [marcarEmFoco, values, voltarLogo],
   );
 
-  const marcarNoCartao = useCallback(
+  /** Marks from the card or from the strip, which stay: the map only comes back to celebrate. */
+  const marcarAqui = useCallback(
     (id: string) => {
-      marcarEmFoco(id);
+      if (!marcarEmFoco(id)) return;
+      setFocoId(id);
       if (aComemorar.current) voltarLogo();
     },
     [marcarEmFoco, voltarLogo],
@@ -304,15 +339,17 @@ export function MapaScreen() {
 
   const desmarcarNoCartao = useCallback(
     (id: string) => {
-      // "Desmarcar" shows up under the finger that touched "Marcar": the second touch of a double
-      // tap would undo the mark.
-      const passou = Date.now() - (vistos.get(id) ?? 0);
-      if (passou >= 0 && passou < UNMARK_GUARD) return;
-      aComemorar.current = null;
-      desmarcar(id);
+      if (desmarcar(id)) aComemorar.current = null;
     },
-    [desmarcar, vistos],
+    [desmarcar],
   );
+
+  const desfazerMarcacao = useCallback(() => {
+    // The continent the mark completed is not complete any more.
+    aComemorar.current = null;
+    if (completo) encerrarAviso();
+    desfazer();
+  }, [completo, desfazer, encerrarAviso]);
 
   const tocar = useCallback(
     (id: string | null) => {
@@ -362,6 +399,15 @@ export function MapaScreen() {
   const ondeSorteia = (
     filtroAtual === 'todos' ? TODOS : CONTINENTES.find((item) => item.id === filtroAtual)!
   ).sortear.replace('Sortear ', '');
+  const paisDoAviso = aviso ? paisPorId(aviso.id) : undefined;
+  const avisoNaTela =
+    aviso && paisDoAviso ? (
+      <Aviso
+        key={`${aviso.id}-${aviso.visto}`}
+        texto={descreverMarcacao(paisDoAviso.nome, aviso.visto)}
+        onDesfazer={desfazerMarcacao}
+      />
+    ) : null;
 
   return (
     <View style={styles.root} onLayout={measureCanvas} testID="mapa-screen">
@@ -372,6 +418,7 @@ export function MapaScreen() {
           places={places}
           seen={seen}
           focusId={focoId}
+          nextId={paisProximo?.id ?? null}
           glowIds={glowIds}
           litIds={litIds}
           width={canvas.width}
@@ -418,7 +465,18 @@ export function MapaScreen() {
             <List size={22} color={colors.text} />
           </IconButton>
         </View>
-        <View style={[styles.draw, { bottom: insets.bottom + spacing.lg }]}>
+        <View
+          style={[styles.bottom, { bottom: insets.bottom + spacing.lg }]}
+          pointerEvents="box-none"
+        >
+          {noMapa ? avisoNaTela : null}
+          {paisProximo ? (
+            <ProximoPais
+              pais={paisProximo}
+              onAbrir={() => abrirProximo(paisProximo)}
+              onMarcar={() => marcarAqui(paisProximo.id)}
+            />
+          ) : null}
           <Button
             label="Sortear próximo país"
             onPress={() => router.navigate('/sortear')}
@@ -494,17 +552,22 @@ export function MapaScreen() {
           key="pais"
           pais={pais}
           vistoEm={vistos.get(pais.id)}
-          onMarcar={() => marcarNoCartao(pais.id)}
+          onMarcar={() => marcarAqui(pais.id)}
           onDesmarcar={() => desmarcarNoCartao(pais.id)}
           onFechar={voltarAoMapa}
+          aviso={avisoNaTela}
         />
       ) : null}
       {modo.tipo === 'sorteado' && pais ? (
         <ResultadoSheet
           key={pais.id}
           pais={pais}
-          onMarcar={() => marcarSorteado(pais.id)}
-          onSortearOutro={() => sortear(modo.filtro, pais.id)}
+          onMarcar={() => {
+            if (!resultadoAbrindo()) marcarSorteado(pais.id);
+          }}
+          onSortearOutro={() => {
+            if (!resultadoAbrindo()) sortear(modo.filtro);
+          }}
         />
       ) : null}
 
@@ -545,7 +608,7 @@ const styles = StyleSheet.create({
   name: { position: 'absolute', left: spacing.xl, height: MIN_TOUCH, justifyContent: 'center' },
   continent: { position: 'absolute', right: spacing.sm + MIN_TOUCH + BUTTON_GAP },
   list: { position: 'absolute', right: spacing.sm },
-  draw: { position: 'absolute', left: spacing.xl, right: spacing.xl },
+  bottom: { position: 'absolute', left: spacing.xl, right: spacing.xl, gap: 10 },
   top: {
     position: 'absolute',
     left: spacing.sm,

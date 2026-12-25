@@ -60,6 +60,17 @@ export function formatarIdiomas(idiomas: readonly string[]): string {
   return texto.charAt(0).toLocaleUpperCase('pt-BR') + texto.slice(1);
 }
 
+/** Names that take a plural verb: "Filipinas entraram nos vistos". */
+const PLURAL =
+  /^(Ilhas|Países|Estados|Emirados|Bahamas|Bermudas|Comores|Filipinas|Maldivas|Seicheles)( |$)/;
+
+/** What the notice says after a mark ("Japão entrou nos vistos") or an unmark. */
+export function descreverMarcacao(nome: string, visto: boolean): string {
+  const plural = PLURAL.test(nome);
+  if (visto) return `${nome} ${plural ? 'entraram' : 'entrou'} nos vistos`;
+  return `${nome} ${plural ? 'saíram' : 'saiu'} dos vistos`;
+}
+
 /** "1 país", "23 países". */
 export function contarPaises(quantos: number): string {
   return quantos === 1 ? '1 país' : `${quantos} países`;

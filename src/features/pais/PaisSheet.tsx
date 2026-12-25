@@ -1,4 +1,5 @@
 import { Check, X } from 'lucide-react-native';
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame } from 'react-native-safe-area-context';
 
@@ -20,17 +21,19 @@ type Props = {
   onMarcar: () => void;
   onDesmarcar: () => void;
   onFechar: () => void;
+  /** The notice of the last mark, over the card. */
+  aviso?: ReactNode;
 };
 
 /** The room of the flag beside the name. */
 const FLAG = 48;
 
 /** The card of a country picked on the globe: what it is, and the button that marks it. */
-export function PaisSheet({ pais, vistoEm, onMarcar, onDesmarcar, onFechar }: Props) {
+export function PaisSheet({ pais, vistoEm, onMarcar, onDesmarcar, onFechar, aviso }: Props) {
   const idiomas = formatarIdiomas(pais.idiomas);
   const { width } = useSafeAreaFrame();
   return (
-    <Sheet testID="pais-sheet">
+    <Sheet above={aviso} testID="pais-sheet">
       <View style={styles.handle} />
       <View style={styles.head}>
         <AppText variant="display" allowFontScaling={false} style={styles.flag}>
