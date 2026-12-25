@@ -7,6 +7,7 @@ import { DbProvider } from '@/db/DbProvider';
 import { createTestDb } from '@/db/testing/createTestDb';
 import type { Db } from '@/db/types';
 import { PedidosProvider, usePedidos, type Pedido } from '@/state/PedidosProvider';
+import { SorteioProvider } from '@/state/SorteioProvider';
 import { VistosProvider } from '@/state/VistosProvider';
 
 type Options = { db?: Db };
@@ -19,7 +20,7 @@ const METRICS = {
 
 /**
  * Renders `ui` inside the app's providers: a database (a fresh in-memory one unless `db` is
- * given), the marked countries and the requests to the map. `pedir` makes a request as another
+ * given), the marked countries, what the draw remembers and the requests to the map. `pedir` makes a request as another
  * screen would, and `pedidos` collects the ones nobody was listening to. For tests only.
  */
 export async function renderWithProviders(ui: ReactElement, options: Options = {}) {
@@ -34,10 +35,12 @@ export async function renderWithProviders(ui: ReactElement, options: Options = {
       <SafeAreaProvider initialMetrics={METRICS}>
         <DbProvider db={db}>
           <VistosProvider>
-            <PedidosProvider>
-              <Link />
-              {ui}
-            </PedidosProvider>
+            <SorteioProvider>
+              <PedidosProvider>
+                <Link />
+                {ui}
+              </PedidosProvider>
+            </SorteioProvider>
           </VistosProvider>
         </DbProvider>
       </SafeAreaProvider>

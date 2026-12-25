@@ -40,6 +40,18 @@ describe('VistosProvider', () => {
     expect(listarVistos(db).get('BRA')).toBe(5000);
   });
 
+  it('marks a country at a given moment, and changes it later', async () => {
+    const db = createTestDb();
+    const { result } = await renderHook(() => useVistos(), { wrapper: within(db) });
+
+    await act(async () => result.current.marcar('BRA', 700));
+    expect(result.current.vistos.get('BRA')).toBe(700);
+
+    await act(async () => result.current.mudarData('BRA', 300));
+    expect(result.current.vistos.get('BRA')).toBe(300);
+    expect(listarVistos(db).get('BRA')).toBe(300);
+  });
+
   it('unmarks a country in memory and in the database, leaving the others', async () => {
     const db = createTestDb();
     marcarVisto(db, 'JPN', 1);

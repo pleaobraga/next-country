@@ -7,6 +7,7 @@ import { getDb, useDatabaseReady } from '@/db/client';
 import { DbProvider } from '@/db/DbProvider';
 import { StartupErrorScreen } from '@/errors/StartupErrorScreen';
 import { PedidosProvider } from '@/state/PedidosProvider';
+import { SorteioProvider } from '@/state/SorteioProvider';
 import { VistosProvider } from '@/state/VistosProvider';
 import { useAppFonts } from '@/theme/fonts';
 import { colors } from '@/theme/tokens';
@@ -32,18 +33,20 @@ export default function RootLayout() {
       <StatusBar style="light" />
       <DbProvider db={getDb()}>
         <VistosProvider>
-          <PedidosProvider>
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: colors.background },
-              }}
-            >
-              <Stack.Screen name="index" />
-              <Stack.Screen name="paises" options={{ animation: 'slide_from_right' }} />
-              <Stack.Screen name="sortear" options={{ animation: 'slide_from_bottom' }} />
-            </Stack>
-          </PedidosProvider>
+          <SorteioProvider>
+            <PedidosProvider>
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: colors.background },
+                }}
+              >
+                <Stack.Screen name="index" />
+                <Stack.Screen name="paises" options={{ animation: 'slide_from_right' }} />
+                <Stack.Screen name="sortear" options={{ animation: 'slide_from_bottom' }} />
+              </Stack>
+            </PedidosProvider>
+          </SorteioProvider>
         </VistosProvider>
       </DbProvider>
     </GestureHandlerRootView>

@@ -1,0 +1,77 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "id": "3dd531b5-7b83-43bb-a1e6-34c6881688c9",
+  "prevIds": [
+    "2937725a-aa45-43f3-88db-9c5de97c6240"
+  ],
+  "ddl": [
+    {
+      "name": "paises_vistos",
+      "entityType": "tables"
+    },
+    {
+      "name": "preferencias",
+      "entityType": "tables"
+    },
+    {
+      "table": "paises_vistos",
+      "name": "codigo",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "paises_vistos",
+      "name": "visto_em",
+      "type": "integer",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "preferencias",
+      "name": "chave",
+      "type": "text",
+      "notNull": false,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "preferencias",
+      "name": "valor",
+      "type": "text",
+      "notNull": true,
+      "autoincrement": false,
+      "default": null,
+      "generated": null,
+      "entityType": "columns"
+    },
+    {
+      "table": "paises_vistos",
+      "name": "paises_vistos_pk",
+      "columns": [
+        "codigo"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    },
+    {
+      "table": "preferencias",
+      "name": "preferencias_pk",
+      "columns": [
+        "chave"
+      ],
+      "nameExplicit": false,
+      "entityType": "pks"
+    }
+  ],
+  "renames": []
+}

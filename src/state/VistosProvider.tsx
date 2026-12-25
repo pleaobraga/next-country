@@ -1,13 +1,20 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 import { useDb } from '@/db/DbProvider';
-import { desmarcarVisto, listarVistos, marcarVisto } from '@/db/repositories/paisesVistos';
+import {
+  desmarcarVisto,
+  listarVistos,
+  marcarVisto,
+  mudarDataVisto,
+} from '@/db/repositories/paisesVistos';
 import type { Vistos } from '@/domain/paises';
 
 type Value = {
   /** When each marked country was seen, by country id. */
   vistos: Vistos;
-  marcar: (id: string) => void;
+  /** Marks a country as seen now, or at the given moment (ms since 1970). */
+  marcar: (id: string, quando?: number) => void;
+  mudarData: (id: string, quando: number) => void;
   desmarcar: (id: string) => void;
 };
 
@@ -19,8 +26,15 @@ export function VistosProvider({ children }: { children: ReactNode }) {
   const [vistos, setVistos] = useState<Vistos>(() => listarVistos(db));
 
   const marcar = useCallback(
-    (id: string) => {
-      marcarVisto(db, id, Date.now());
+    (id: string, quando: number = Date.now()) => {
+      marcarVisto(db, id, quando);
+      setVistos(listarVistos(db));
+    },
+    [db],
+  );
+  const mudarData = useCallback(
+    (id: string, quando: number) => {
+      mudarDataVisto(db, id, quando);
       setVistos(listarVistos(db));
     },
     [db],
@@ -33,7 +47,10 @@ export function VistosProvider({ children }: { children: ReactNode }) {
     [db],
   );
 
-  const value = useMemo(() => ({ vistos, marcar, desmarcar }), [vistos, marcar, desmarcar]);
+  const value = useMemo(
+    () => ({ vistos, marcar, mudarData, desmarcar }),
+    [vistos, marcar, mudarData, desmarcar],
+  );
   return <VistosContext.Provider value={value}>{children}</VistosContext.Provider>;
 }
 

@@ -1,6 +1,6 @@
 import { createTestDb } from '../testing/createTestDb';
 
-import { desmarcarVisto, listarVistos, marcarVisto } from './paisesVistos';
+import { desmarcarVisto, listarVistos, marcarVisto, mudarDataVisto } from './paisesVistos';
 
 describe('paisesVistos', () => {
   it('starts empty', () => {
@@ -33,5 +33,17 @@ describe('paisesVistos', () => {
     desmarcarVisto(db, 'BRA');
 
     expect(listarVistos(db).size).toBe(0);
+  });
+  it('changes the date of a marked country, and of no other', () => {
+    const db = createTestDb();
+    marcarVisto(db, 'JPN', 1000);
+    marcarVisto(db, 'BRA', 2000);
+    mudarDataVisto(db, 'JPN', 500);
+    mudarDataVisto(db, 'ARG', 500);
+
+    expect([...listarVistos(db)]).toEqual([
+      ['JPN', 500],
+      ['BRA', 2000],
+    ]);
   });
 });
