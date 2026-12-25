@@ -157,6 +157,15 @@ describe('search and order', () => {
     expect(buscarPaises(PAISES, 'japao', 'todos').map((item) => item.nome)).toEqual(['Japão']);
   });
 
+  it('takes a hyphen for a space, and many spaces for one', () => {
+    const nomes = (texto: string) => buscarPaises(PAISES, texto, 'todos').map((item) => item.nome);
+    expect(nomes('guine bissau')).toEqual(['Guiné-Bissau']);
+    expect(nomes('timor leste')).toEqual(['Timor-Leste']);
+    expect(nomes('papua nova guine')).toEqual(['Papua-Nova Guiné']);
+    expect(nomes('Guiné-Bissau')).toEqual(['Guiné-Bissau']);
+    expect(nomes('estados   unidos')).toContain('Estados Unidos');
+  });
+
   it('puts names that start with the text first and respects the continent', () => {
     const nomes = buscarPaises(PAISES, 'guin', 'todos').map((item) => item.nome);
     expect(nomes.slice(0, 3)).toEqual(['Guiné', 'Guiné Equatorial', 'Guiné-Bissau']);

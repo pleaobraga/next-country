@@ -1,11 +1,15 @@
 import type { Filtro, Pais, Vistos } from './paises';
 
-/** Lower case and without accents, so "america" finds "América". */
+/**
+ * Lower case, without accents and with hyphens as spaces, one at a time: "america" finds
+ * "América", and "guine  bissau" finds "Guiné-Bissau".
+ */
 export function normalizar(texto: string): string {
   return texto
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLocaleLowerCase('pt-BR')
+    .replace(/[\s\u2010-\u2015-]+/g, ' ')
     .trim();
 }
 
