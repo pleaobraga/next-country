@@ -31,20 +31,38 @@ the phone. The interface is in Brazilian Portuguese; code, comments and commit m
   read typed arrays only; keep it that way.
 - Shared values are read and written with `.get()` / `.set()` (the React Compiler lint rule
   rejects `.value =`).
-- `hitTest.ts` finds the country under a touch, on the JS thread, from the detailed outlines.
+- `hitTest.ts` finds the country under a touch, on the JS thread, from the detailed outlines. Zoomed
+  in, a touch by the dot of a tiny country (the Vatican) means it, not the country around it.
 - `motion.ts` holds every animation of the globe. Movement uses Reanimated's default, which jumps
-  to the end when Android has animations off; only fades are marked `ReduceMotion.Never`.
+  to the end when Android has animations off; only fades are marked `ReduceMotion.Never`. A
+  `withDelay` that comes first in a `withSequence` starts from the wrong value: wait with a
+  `withTiming` step instead.
 - The first screen (`MapaScreen`) keeps one canvas the size of the screen. The globe rests in a
   box as wide as the screen (`home`, worked out from the screen's frame), so all of it shows, and moves to the top
   (`focus`) for a country's card and for the draw; `focusT` goes from 0 to 1 between the two.
 - There are no tabs: `app/` is a stack of the globe, the list (`paises`) and the continent
   picker (`sortear`). Nothing permanent goes on the first screen besides the app name and its two buttons.
 
+## Double taps
+
+A second touch lands on whatever took the place of what the first one touched. So screens open
+with `router.navigate` (`push` would open two), the buttons that lie under that finger wait for the
+screen to slide in (`useOpening`), a country just marked cannot be unmarked for a second, and a mark
+in the result counts once.
+
+## Text
+
+- Country names go through `BigName`, which picks the size with `fitName` so no word breaks:
+  `adjustsFontSizeToFit` only counts lines and broke long words in two. Android does not break a line
+  at a hyphen: "Guiné-Bissau" is one word.
+- Android's text size goes up to 2 times: no fixed width or height around text without using `fontScale`.
+
 ## Data and state
 
 - `pnpm world` writes `src/data/world-*.json` (outlines) and `src/data/countries.json` (names,
   continent, capital, population, languages, flag, position). Ids are Natural Earth's `ADM0_A3`.
-  A test checks that exactly 195 entries count (`soberano`).
+  A test checks that exactly 195 entries count (`soberano`). Corrections to the sources go in
+  `scripts/build-countries.mjs`, never in the generated file.
 - Seen countries live in the `paises_vistos` table (`src/db/`), read once into `VistosProvider`.
   Other screens ask the map for something (show a country, draw one) through `PedidosProvider`.
 - Screen tests render with `src/testing/renderWithProviders.tsx` and replace expo-router with
