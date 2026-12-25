@@ -72,7 +72,9 @@ signed that way cannot later be updated by one signed with the release key).
 - `src/state/`: the seen countries in memory, and the requests other screens make to the map.
 - `src/data/`: the generated country outlines, country list and continent silhouettes.
 - `src/theme/`, `src/ui/`: colours and type, shared components.
-- `scripts/`, `plugins/`: build helpers and the config plugin for release signing.
+- `src/navigation/`: where a link into the app leads (always the globe).
+- `scripts/`, `plugins/`: build helpers and the config plugins for release signing and for the
+  permissions the release leaves out (it asks for none but vibration).
 
 ## Data
 

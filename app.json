@@ -31,7 +31,8 @@
       ],
       "expo-font",
       "expo-sqlite",
-      "./plugins/withReleaseSigning"
+      "./plugins/withReleaseSigning",
+      "./plugins/withReleasePermissions"
     ]
   }
 }
