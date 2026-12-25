@@ -1,7 +1,8 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 
-import { marcarVisto } from '@/db/repositories/paisesVistos';
+import { listarVistos, marcarVisto } from '@/db/repositories/paisesVistos';
 import { createTestDb } from '@/db/testing/createTestDb';
+import { mockAndroidBack } from '@/testing/androidBack';
 import { renderWithProviders } from '@/testing/renderWithProviders';
 import { router } from '@/testing/router';
 
@@ -128,6 +129,37 @@ describe('MapaScreen', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Fechar o cartão' }));
     expect(screen.queryByTestId('pais-sheet')).toBeNull();
+  });
+
+  it('changes the day a country was seen from its card, and says the year of the population', async () => {
+    const db = createTestDb();
+    marcarVisto(db, 'JPN', new Date(2024, 10, 3, 20).getTime());
+    const { pedir } = await renderWithProviders(<MapaScreen />, { db });
+    await act(async () => pedir({ tipo: 'pais', id: 'JPN' }));
+    expect(screen.getByText('POPULAÇÃO EM 2019')).toBeOnTheScreen();
+
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Visto em 3 de novembro de 2024. Trocar a data' }),
+    );
+    await fireEvent.press(screen.getByTestId('dia-9'));
+    await fireEvent.press(screen.getByRole('button', { name: 'Salvar' }));
+
+    expect(screen.queryByTestId('data-dialog')).toBeNull();
+    expect(screen.getByText('Visto em 9 de novembro de 2024')).toBeOnTheScreen();
+    expect(listarVistos(db).get('JPN')).toBe(new Date(2024, 10, 9, 12).getTime());
+  });
+
+  it("closes the calendar, and not the card, on Android's back", async () => {
+    const back = mockAndroidBack();
+    const db = createTestDb();
+    marcarVisto(db, 'JPN', 1000);
+    const { pedir } = await renderWithProviders(<MapaScreen />, { db });
+    await act(async () => pedir({ tipo: 'pais', id: 'JPN' }));
+    await fireEvent.press(screen.getByTestId('pais-data'));
+
+    await act(async () => void back());
+    expect(screen.queryByTestId('data-dialog')).toBeNull();
+    expect(screen.getByTestId('pais-sheet')).toBeOnTheScreen();
   });
 
   it('says a territory does not count', async () => {

@@ -7,7 +7,9 @@ import {
   descreverMarcacao,
   formatarDataCurta,
   formatarDataLonga,
+  formatarDiaEMes,
   formatarIdiomas,
+  formatarMes,
   formatarPopulacao,
 } from './formatos';
 import { CONTINENTES, type Pais } from './paises';
@@ -21,6 +23,7 @@ const pais = (id: string, continente: Pais['continente'], soberano = true): Pais
   soberano,
   capital: '',
   populacao: 0,
+  populacaoEm: 2019,
   idiomas: [],
   bandeira: '',
   lat: 0,
@@ -64,6 +67,17 @@ describe('the generated country data', () => {
       capital: 'Tóquio',
       continente: 'asia',
     });
+  });
+});
+
+describe('the year of the populations', () => {
+  it('is known for every country', () => {
+    for (const item of PAISES) {
+      expect(item.populacaoEm).toBeGreaterThanOrEqual(2011);
+      expect(item.populacaoEm).toBeLessThanOrEqual(2020);
+    }
+    expect(paisPorId('JPN')!.populacaoEm).toBe(2019);
+    expect(paisPorId('ERI')!.populacaoEm).toBe(2020);
   });
 });
 
@@ -230,6 +244,8 @@ describe('formats', () => {
     expect(formatarDataLonga(dia)).toBe('3 de novembro de 2026');
     expect(formatarDataCurta(dia, new Date(2026, 11, 18).getTime())).toBe('3 nov');
     expect(formatarDataCurta(dia, new Date(2027, 0, 2).getTime())).toBe('3 nov 2026');
+    expect(formatarDiaEMes(3, 10)).toBe('3 de novembro');
+    expect(formatarMes(2026, 10)).toBe('novembro de 2026');
   });
 
   it('rounds populations', () => {

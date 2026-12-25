@@ -424,6 +424,7 @@ for (const feature of outlines.features) {
     soberano: country.unMember || OBSERVERS.has(iso),
     capital: CAPITALS[iso] ?? capitalOf.get(id) ?? country.capital?.[0] ?? '',
     populacao: Math.round(p.POP_EST),
+    populacaoEm: p.POP_YEAR,
     idiomas: languagesOf(country),
     bandeira: country.flag,
     ...(WHOLE.has(iso) ? placeWhole(feature.geometry) : place(feature.geometry, label)),

@@ -35,6 +35,7 @@ import {
   zoomOut,
 } from '@/features/globo/motion';
 import { OPCOES_DE_CONTINENTE } from '@/features/lista/opcoesDeContinente';
+import { DataDialog } from '@/features/pais/DataDialog';
 import { PaisSheet } from '@/features/pais/PaisSheet';
 import { ProximoPais } from '@/features/sorteio/ProximoPais';
 import { ResultadoSheet } from '@/features/sorteio/ResultadoSheet';
@@ -96,7 +97,7 @@ export function MapaScreen() {
   const router = useRouter();
   const worlds = useMemo(() => getWorlds(), []);
   const places = useMemo(() => getPlaces(), []);
-  const { vistos } = useVistos();
+  const { vistos, mudarData } = useVistos();
   const { marcar, desmarcar, desfazer, aviso } = useMarcacao();
   const { proximo, guardarProximo, ultimoContinente } = useSorteio();
   const { assinar } = usePedidos();
@@ -114,6 +115,8 @@ export function MapaScreen() {
   /** The last continent picked: it stays cut out of the dimming while that fades away. */
   const [iluminado, setIluminado] = useState<ContinenteId | null>(null);
   const [menuAberto, setMenuAberto] = useState(false);
+  /** Whether the calendar is over the card. */
+  const [trocandoData, setTrocandoData] = useState(false);
   /** Counts the draws and closings, so a spin that ends after the screen moved on is ignored. */
   const vez = useRef(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -205,6 +208,7 @@ export function MapaScreen() {
 
   const voltarAoMapa = useCallback(() => {
     vez.current++;
+    setTrocandoData(false);
     setModo({ tipo: 'mapa' });
     setFocus(values, false);
     // With a continent picked the globe goes back to it: a country elsewhere would leave only
@@ -225,6 +229,7 @@ export function MapaScreen() {
       if (!pais) return;
       vez.current++;
       setMenuAberto(false);
+      setTrocandoData(false);
       setFocoId(id);
       setModo({ tipo: 'pais', id });
       setFocus(values, true);
@@ -277,6 +282,7 @@ export function MapaScreen() {
   const resultadoAbrindo = () => Date.now() - abertoEm.current < RESULT_OPENING;
 
   const fecharMenu = useCallback(() => setMenuAberto(false), []);
+  const fecharData = useCallback(() => setTrocandoData(false), []);
 
   /** Turns the globe to the continent picked in the menu and dims the others, or brings them back. */
   const escolherContinente = useCallback(
@@ -414,6 +420,7 @@ export function MapaScreen() {
 
   const noMapa = modo.tipo === 'mapa';
   const pais = noMapa ? undefined : paisPorId(modo.id);
+  const vistoEm = pais ? vistos.get(pais.id) : undefined;
   const filtroAtual = modo.tipo === 'sorteando' || modo.tipo === 'sorteado' ? modo.filtro : 'todos';
   const ondeSorteia = (
     filtroAtual === 'todos' ? TODOS : CONTINENTES.find((item) => item.id === filtroAtual)!
@@ -570,9 +577,10 @@ export function MapaScreen() {
         <PaisSheet
           key="pais"
           pais={pais}
-          vistoEm={vistos.get(pais.id)}
+          vistoEm={vistoEm}
           onMarcar={() => marcarAqui(pais.id)}
           onDesmarcar={() => desmarcarNoCartao(pais.id)}
+          onTrocarData={() => setTrocandoData(true)}
           onFechar={voltarAoMapa}
           aviso={avisoNaTela}
         />
@@ -587,6 +595,17 @@ export function MapaScreen() {
           onSortearOutro={() => {
             if (!resultadoAbrindo()) sortear(modo.filtro);
           }}
+        />
+      ) : null}
+
+      {trocandoData && modo.tipo === 'pais' && vistoEm !== undefined ? (
+        <DataDialog
+          quando={vistoEm}
+          onSalvar={(quando) => {
+            mudarData(modo.id, quando);
+            fecharData();
+          }}
+          onFechar={fecharData}
         />
       ) : null}
 

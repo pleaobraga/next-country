@@ -19,6 +19,16 @@ export function formatarDataLonga(quando: number): string {
   return `${data.getDate()} de ${MESES[data.getMonth()]} de ${data.getFullYear()}`;
 }
 
+/** "3 de novembro", the month going from 0 to 11. */
+export function formatarDiaEMes(dia: number, mes: number): string {
+  return `${dia} de ${MESES[mes]}`;
+}
+
+/** "novembro de 2026". */
+export function formatarMes(ano: number, mes: number): string {
+  return `${MESES[mes]} de ${ano}`;
+}
+
 /** "3 nov", with the year when it is not the one of `hoje`: "3 nov 2025". */
 export function formatarDataCurta(quando: number, hoje: number = Date.now()): string {
   const data = new Date(quando);

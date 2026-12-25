@@ -1,11 +1,11 @@
-import { Check, X } from 'lucide-react-native';
+import { Check, Pencil, X } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaFrame } from 'react-native-safe-area-context';
 
 import { formatarDataLonga, formatarIdiomas, formatarPopulacao } from '@/domain/formatos';
 import { nomeDoContinente, type Pais } from '@/domain/paises';
-import { colors, fontFamilies, radius, spacing } from '@/theme/tokens';
+import { colors, fontFamilies, spacing } from '@/theme/tokens';
 import { AppText } from '@/ui/AppText';
 import { BigName } from '@/ui/BigName';
 import { Button } from '@/ui/Button';
@@ -20,6 +20,8 @@ type Props = {
   vistoEm: number | undefined;
   onMarcar: () => void;
   onDesmarcar: () => void;
+  /** Asks for the calendar, to change the day it was seen on. */
+  onTrocarData: () => void;
   onFechar: () => void;
   /** The notice of the last mark, over the card. */
   aviso?: ReactNode;
@@ -29,7 +31,15 @@ type Props = {
 const FLAG = 48;
 
 /** The card of a country picked on the globe: what it is, and the button that marks it. */
-export function PaisSheet({ pais, vistoEm, onMarcar, onDesmarcar, onFechar, aviso }: Props) {
+export function PaisSheet({
+  pais,
+  vistoEm,
+  onMarcar,
+  onDesmarcar,
+  onTrocarData,
+  onFechar,
+  aviso,
+}: Props) {
   const idiomas = formatarIdiomas(pais.idiomas);
   const { width } = useSafeAreaFrame();
   return (
@@ -54,13 +64,28 @@ export function PaisSheet({ pais, vistoEm, onMarcar, onDesmarcar, onFechar, avis
       </View>
 
       {vistoEm !== undefined ? (
-        <View style={styles.badge}>
-          <Check size={16} color={colors.accent} strokeWidth={2.6} />
-          <AppText variant="body" color={colors.accent} style={styles.badgeText}>
-            Visto em {formatarDataLonga(vistoEm)}
+        <Pressable
+          role="button"
+          accessibilityLabel={`Visto em ${formatarDataLonga(vistoEm)}. Trocar a data`}
+          onPress={onTrocarData}
+          style={({ pressed }) => [styles.when, pressed && styles.pressed]}
+          testID="pais-data"
+        >
+          <View style={styles.badge}>
+            <Check size={16} color={colors.accent} strokeWidth={2.6} />
+            <AppText variant="body" color={colors.accent} style={styles.badgeText}>
+              Visto em {formatarDataLonga(vistoEm)}
+            </AppText>
+            <Pencil size={16} color={colors.accent} />
+          </View>
+        </Pressable>
+      ) : (
+        <View style={styles.when}>
+          <AppText variant="body" color={colors.textMuted}>
+            Você ainda não viu este país.
           </AppText>
         </View>
-      ) : null}
+      )}
       {pais.soberano ? null : (
         <AppText variant="caption" color={colors.textMuted}>
           Território: pode ser marcado, mas não entra na conta dos 195 países.
@@ -73,7 +98,10 @@ export function PaisSheet({ pais, vistoEm, onMarcar, onDesmarcar, onFechar, avis
           <Fact label="CONTINENTE" value={nomeDoContinente(pais.continente)} />
         </View>
         <View style={styles.row}>
-          <Fact label="POPULAÇÃO" value={formatarPopulacao(pais.populacao)} />
+          <Fact
+            label={`POPULAÇÃO EM ${pais.populacaoEm}`}
+            value={formatarPopulacao(pais.populacao)}
+          />
           <Fact label={pais.idiomas.length > 1 ? 'IDIOMAS' : 'IDIOMA'} value={idiomas || '—'} />
         </View>
       </View>
@@ -107,22 +135,28 @@ const styles = StyleSheet.create({
     marginTop: -10,
     marginBottom: spacing.md,
   },
-  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md },
+  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.xs },
   flag: { width: FLAG, fontSize: 36, lineHeight: 46 },
   name: { flex: 1 },
-  badge: {
+  // As tall seen or not, so the button under it does not move with a mark.
+  when: {
+    minHeight: MIN_TOUCH,
     alignSelf: 'flex-start',
-    height: 32,
-    paddingLeft: 10,
-    paddingRight: 12,
-    borderRadius: radius.xl,
+    justifyContent: 'center',
+    marginBottom: spacing.xs,
+  },
+  pressed: { opacity: 0.6 },
+  badge: {
+    minHeight: 38,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.xs,
+    borderRadius: 19,
     backgroundColor: colors.badge,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    marginBottom: spacing.md,
+    gap: spacing.sm,
   },
-  badgeText: { fontFamily: fontFamilies.semiBold, fontSize: 14, lineHeight: 18 },
+  badgeText: { flexShrink: 1, fontFamily: fontFamilies.semiBold, lineHeight: 20 },
   facts: { gap: 14, marginTop: spacing.xs, marginBottom: spacing.lg },
   row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: 14 },
 });

@@ -14,6 +14,8 @@ export const colors = {
   radio: '#7F90A8',
   text: '#EEF2F7',
   textMuted: '#A9B8CE',
+  /** What covers the screen behind a dialog. */
+  scrim: '#060C16',
   accent: '#F2B441',
   onAccent: '#20160A',
   /** The globe: the sea inside the sphere, its edge, and land not seen yet. */

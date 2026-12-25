@@ -17,6 +17,8 @@ export type Pais = {
   soberano: boolean;
   capital: string;
   populacao: number;
+  /** The year the population is from. */
+  populacaoEm: number;
   /** Names in pt-BR, lower case. */
   idiomas: string[];
   /** The flag as an emoji. */
