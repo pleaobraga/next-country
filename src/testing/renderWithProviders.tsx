@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { DbProvider } from '@/db/DbProvider';
 import { createTestDb } from '@/db/testing/createTestDb';
 import type { Db } from '@/db/types';
+import { ListaProvider } from '@/state/ListaProvider';
 import { PedidosProvider, usePedidos, type Pedido } from '@/state/PedidosProvider';
 import { SorteioProvider } from '@/state/SorteioProvider';
 import { VistosProvider } from '@/state/VistosProvider';
@@ -36,10 +37,12 @@ export async function renderWithProviders(ui: ReactElement, options: Options = {
         <DbProvider db={db}>
           <VistosProvider>
             <SorteioProvider>
-              <PedidosProvider>
-                <Link />
-                {ui}
-              </PedidosProvider>
+              <ListaProvider>
+                <PedidosProvider>
+                  <Link />
+                  {ui}
+                </PedidosProvider>
+              </ListaProvider>
             </SorteioProvider>
           </VistosProvider>
         </DbProvider>

@@ -13,22 +13,46 @@ export function normalizar(texto: string): string {
     .trim();
 }
 
+/** Whether one of the words of `nome` starts the text searched for. */
+const temPalavra = (nome: string, procurado: string) =>
+  ` ${normalizar(nome)}`.includes(` ${procurado}`);
+
+/** Where a search found a country, the best place first, and what to say when it is not the name. */
+type Achado = { ordem: number; nota: string | null };
+
+function achar(pais: Pais, procurado: string): Achado | null {
+  const nome = normalizar(pais.nome);
+  if (nome.startsWith(procurado)) return { ordem: 0, nota: null };
+  if (nome.includes(procurado)) return { ordem: 1, nota: null };
+  const outro = pais.outros?.find((item) => temPalavra(item, procurado));
+  if (outro !== undefined) return { ordem: 2, nota: `também: ${outro}` };
+  if (temPalavra(pais.capital, procurado)) return { ordem: 3, nota: `capital: ${pais.capital}` };
+  return null;
+}
+
 /**
- * The countries of a continent whose name has the text typed, in the order given. A name that
- * starts with the text comes before one that only contains it.
+ * The countries of a continent the text typed finds, in the order given: first the names that start
+ * with it, then the ones that contain it, then the countries with another name or a capital that
+ * has it.
  */
 export function buscarPaises(paises: readonly Pais[], texto: string, filtro: Filtro): Pais[] {
   const procurado = normalizar(texto);
   const noContinente = paises.filter((pais) => filtro === 'todos' || pais.continente === filtro);
   if (procurado === '') return noContinente;
-  const comecam: Pais[] = [];
-  const contem: Pais[] = [];
-  for (const pais of noContinente) {
-    const nome = normalizar(pais.nome);
-    if (nome.startsWith(procurado)) comecam.push(pais);
-    else if (nome.includes(procurado)) contem.push(pais);
-  }
-  return [...comecam, ...contem];
+  return noContinente
+    .map((pais) => ({ pais, achado: achar(pais, procurado) }))
+    .filter((item) => item.achado !== null)
+    .sort((a, b) => a.achado!.ordem - b.achado!.ordem)
+    .map((item) => item.pais);
+}
+
+/**
+ * Why a search found a country whose name does not have the text: "também: Holanda" or
+ * "capital: Honiara". `null` when the name says it.
+ */
+export function notaDaBusca(pais: Pais, texto: string): string | null {
+  const procurado = normalizar(texto);
+  return procurado === '' ? null : (achar(pais, procurado)?.nota ?? null);
 }
 
 /** The marked countries of a continent, the one seen last first. */

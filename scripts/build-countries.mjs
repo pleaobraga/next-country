@@ -47,6 +47,67 @@ const NAMES = {
   ALA: 'Ilhas Åland',
 };
 
+/**
+ * Other names a search finds a country by: older or foreign ones still in use, and the countries
+ * inside the United Kingdom. Not the ones that only differ in accents, or that the name contains.
+ */
+const OTHER_NAMES = {
+  AZE: ['Azerbaidjão'],
+  BHR: ['Bahrein', 'Bahrain'],
+  BLR: ['Belarus'],
+  BEN: ['Benim', 'Daomé'],
+  BFA: ['Burkina Faso', 'Alto Volta'],
+  BGD: ['Bangladeche'],
+  BIH: ['Bósnia-Herzegovina'],
+  BWA: ['Botswana'],
+  CIV: ["Côte d'Ivoire"],
+  COD: ['Zaire', 'Congo-Kinshasa', 'RDC'],
+  COG: ['Congo-Brazzaville'],
+  CZE: ['Tchéquia', 'Chéquia'],
+  DJI: ['Djibouti'],
+  ARE: ['EAU'],
+  ETH: ['Abissínia'],
+  FJI: ['Fidji'],
+  FLK: ['Ilhas Falkland'],
+  FRO: ['Ilhas Féroe'],
+  GBR: ['Inglaterra', 'Grã-Bretanha', 'Escócia', 'País de Gales', 'Irlanda do Norte'],
+  GUY: ['Guyana'],
+  IRN: ['Irão', 'Pérsia'],
+  KGZ: ['Quirguízia'],
+  KHM: ['Kampuchea'],
+  KIR: ['Kiribati'],
+  KWT: ['Coveite'],
+  LKA: ['Ceilão'],
+  LSO: ['Lesotho'],
+  MDA: ['Moldova'],
+  MMR: ['Myanmar', 'Birmânia'],
+  MUS: ['Ilhas Maurício', 'Maurícia'],
+  MWI: ['Malawi'],
+  NLD: ['Holanda'],
+  PRI: ['Puerto Rico'],
+  QAT: ['Qatar'],
+  RWA: ['Rwanda'],
+  SGP: ['Cingapura'],
+  SMR: ['São Marinho'],
+  SWZ: ['Suazilândia', 'Eswatini'],
+  SYC: ['Seychelles'],
+  TCD: ['Tchad'],
+  THA: ['Sião'],
+  TJK: ['Tajiquistão'],
+  TKM: ['Turquemenistão'],
+  TLS: ['Timor Oriental'],
+  TTO: ['Trindade e Tobago'],
+  TUR: ['Türkiye'],
+  TWN: ['Formosa'],
+  UNK: ['Cossovo'],
+  USA: ['EUA', 'USA', 'Estados Unidos da América'],
+  UZB: ['Usbequistão'],
+  VAT: ['Santa Sé'],
+  VNM: ['Vietnam', 'Vietname'],
+  YEM: ['Yemen'],
+  ZWE: ['Zimbabwe', 'Rodésia'],
+};
+
 /** Capitals whose name in Natural Earth is the one used in Portugal, or missing. */
 const CAPITALS = {
   RUS: 'Moscou',
@@ -358,6 +419,7 @@ for (const feature of outlines.features) {
   countries.push({
     id,
     nome: NAMES[iso] ?? regionNames.of(country.cca2),
+    ...(OTHER_NAMES[iso] && { outros: OTHER_NAMES[iso] }),
     continente,
     soberano: country.unMember || OBSERVERS.has(iso),
     capital: CAPITALS[iso] ?? capitalOf.get(id) ?? country.capital?.[0] ?? '',
@@ -374,6 +436,11 @@ countries.sort((a, b) => collator.compare(a.nome, b.nome));
 const file = path.join(root, 'src/data/countries.json');
 const text = '[\n' + countries.map((country) => JSON.stringify(country)).join(',\n') + '\n]\n';
 await writeFile(file, text);
+
+const lost = Object.keys(OTHER_NAMES).filter(
+  (iso) => !countries.some((country) => (ISO_OF[country.id] ?? country.id) === iso),
+);
+if (lost.length) console.log('Other names for no country:', lost.join(' '));
 
 const sovereign = countries.filter((country) => country.soberano);
 const perContinent = {};

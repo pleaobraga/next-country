@@ -18,7 +18,7 @@ import { getPlaces, getWorlds } from '@/data/world';
 import { CONTINENTES, TODOS, nomeDoContinente } from '@/domain/paises';
 import type { ContinenteId, Filtro, Pais } from '@/domain/paises';
 import { descreverMarcacao } from '@/domain/formatos';
-import { calcularProgresso, continentesCompletados } from '@/domain/progresso';
+import { calcularProgresso, continentesCompletados, type Progresso } from '@/domain/progresso';
 import { sortearPais } from '@/domain/sorteio';
 import { Globe, useGlobeValues, type Rect } from '@/features/globo/Globe';
 import {
@@ -358,6 +358,25 @@ export function MapaScreen() {
       else if (modo.tipo === 'pais') voltarAoMapa();
     },
     [abrirPais, modo.tipo, voltarAoMapa],
+  );
+
+  // A continent completed in the list is celebrated once the globe is back on the screen.
+  const agora = useRef({ progresso, noMapa: true, comemorar });
+  useEffect(() => {
+    agora.current = { progresso, noMapa: modo.tipo === 'mapa', comemorar };
+  });
+  const aoSair = useRef<Progresso | null>(null);
+  useFocusEffect(
+    useCallback(() => {
+      const feito = aoSair.current
+        ? continentesCompletados(aoSair.current, agora.current.progresso)[0]
+        : undefined;
+      if (feito && agora.current.noMapa) agora.current.comemorar(feito);
+      else if (feito) aComemorar.current = feito;
+      return () => {
+        aoSair.current = agora.current.progresso;
+      };
+    }, []),
   );
 
   // A country picked in a list, or a draw asked for on the continent screen.

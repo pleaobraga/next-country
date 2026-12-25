@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { getDb, useDatabaseReady } from '@/db/client';
 import { DbProvider } from '@/db/DbProvider';
 import { StartupErrorScreen } from '@/errors/StartupErrorScreen';
+import { ListaProvider } from '@/state/ListaProvider';
 import { PedidosProvider } from '@/state/PedidosProvider';
 import { SorteioProvider } from '@/state/SorteioProvider';
 import { VistosProvider } from '@/state/VistosProvider';
@@ -34,18 +35,20 @@ export default function RootLayout() {
       <DbProvider db={getDb()}>
         <VistosProvider>
           <SorteioProvider>
-            <PedidosProvider>
-              <Stack
-                screenOptions={{
-                  headerShown: false,
-                  contentStyle: { backgroundColor: colors.background },
-                }}
-              >
-                <Stack.Screen name="index" />
-                <Stack.Screen name="paises" options={{ animation: 'slide_from_right' }} />
-                <Stack.Screen name="sortear" options={{ animation: 'slide_from_bottom' }} />
-              </Stack>
-            </PedidosProvider>
+            <ListaProvider>
+              <PedidosProvider>
+                <Stack
+                  screenOptions={{
+                    headerShown: false,
+                    contentStyle: { backgroundColor: colors.background },
+                  }}
+                >
+                  <Stack.Screen name="index" />
+                  <Stack.Screen name="paises" options={{ animation: 'slide_from_right' }} />
+                  <Stack.Screen name="sortear" options={{ animation: 'slide_from_bottom' }} />
+                </Stack>
+              </PedidosProvider>
+            </ListaProvider>
           </SorteioProvider>
         </VistosProvider>
       </DbProvider>

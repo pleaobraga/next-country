@@ -10,6 +10,8 @@ export type Pais = {
   /** The id its outline has in the globe's data. */
   id: string;
   nome: string;
+  /** Other names a search finds it by. */
+  outros?: string[];
   continente: ContinenteId;
   /** One of the 195 that count and can be drawn. Territories can be marked, but are not. */
   soberano: boolean;

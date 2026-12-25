@@ -5,6 +5,7 @@ import { formatarDataCurta } from '@/domain/formatos';
 import type { Pais } from '@/domain/paises';
 import { colors, spacing } from '@/theme/tokens';
 import { AppText } from '@/ui/AppText';
+import { MIN_TOUCH } from '@/ui/layout';
 
 /** How tall every row is: as on the approved screens, and taller when Android's text is larger. */
 export function paisRowHeight(fontScale: number): number {
@@ -14,73 +15,110 @@ export function paisRowHeight(fontScale: number): number {
 type Props = {
   pais: Pais;
   vistoEm: number | undefined;
+  /** Why a search found it, when its name does not say so. */
+  nota: string | null;
   height: number;
   onPress: (pais: Pais) => void;
+  /** Marks it, or unmarks it. */
+  onTrocar: (pais: Pais) => void;
 };
 
 /**
- * A country in a list: a check when it was seen, its name, and a calendar with the day. A
- * territory says so, since it is not in the count.
+ * A country in a list: a circle that marks it, checked when it was seen, its name, and a calendar
+ * with the day. Touching anything but the circle opens the country. A territory says so, since it
+ * is not in the count.
  */
-export function PaisRow({ pais, vistoEm, height, onPress }: Props) {
+export function PaisRow({ pais, vistoEm, nota, height, onPress, onTrocar }: Props) {
   const visto = vistoEm !== undefined;
-  const notas = [
-    pais.nome,
-    pais.soberano ? null : 'território',
-    visto ? `visto em ${formatarDataCurta(vistoEm)}` : null,
-  ];
+  const territorio = pais.soberano ? null : 'território';
+  const juntar = (partes: (string | null)[], entre: string) =>
+    partes.filter((parte) => parte !== null).join(entre);
+  const embaixo = juntar([visto ? territorio : null, nota], ' · ');
   return (
-    <Pressable
-      role="button"
-      accessibilityLabel={notas.filter((nota) => nota !== null).join(', ')}
-      onPress={() => onPress(pais)}
-      style={({ pressed }) => [styles.row, { height }, pressed && styles.pressed]}
-      testID={`pais-${pais.id}`}
-    >
-      {visto ? (
-        <View style={[styles.mark, styles.seen]}>
-          <Check size={14} color={colors.onAccent} strokeWidth={3.2} />
+    <View style={[styles.row, { height }]} testID={`linha-${pais.id}`}>
+      <Pressable
+        role="button"
+        accessibilityLabel={`${visto ? 'Tirar dos vistos' : 'Marcar como visto'}: ${pais.nome}`}
+        onPress={() => onTrocar(pais)}
+        style={({ pressed }) => [styles.touch, pressed && styles.pressed]}
+        testID={`trocar-${pais.id}`}
+      >
+        {visto ? (
+          <View style={[styles.mark, styles.seen]}>
+            <Check size={14} color={colors.onAccent} strokeWidth={3.2} />
+          </View>
+        ) : (
+          <View style={[styles.mark, styles.unseen]} />
+        )}
+      </Pressable>
+      <Pressable
+        role="button"
+        accessibilityLabel={juntar(
+          [pais.nome, nota, territorio, visto ? `visto em ${formatarDataCurta(vistoEm)}` : null],
+          ', ',
+        )}
+        onPress={() => onPress(pais)}
+        style={({ pressed }) => [styles.open, pressed && styles.pressed]}
+        testID={`pais-${pais.id}`}
+      >
+        <View style={styles.name}>
+          <AppText variant="bodyStrong" numberOfLines={1}>
+            {pais.nome}
+          </AppText>
+          {embaixo === '' ? null : (
+            <AppText
+              variant="caption"
+              color={colors.textMuted}
+              numberOfLines={1}
+              style={styles.under}
+            >
+              {embaixo}
+            </AppText>
+          )}
         </View>
-      ) : (
-        <View style={[styles.mark, styles.unseen]} />
-      )}
-      <View style={styles.name}>
-        <AppText variant="bodyStrong" numberOfLines={1}>
-          {pais.nome}
-        </AppText>
-        {visto && !pais.soberano ? (
-          <AppText variant="caption" color={colors.textMuted} style={styles.under}>
-            território
+        {visto ? (
+          <View style={styles.when}>
+            <CalendarDays size={15} color={colors.textMuted} />
+            <AppText variant="body" color={colors.textMuted} style={styles.note}>
+              {formatarDataCurta(vistoEm)}
+            </AppText>
+          </View>
+        ) : territorio ? (
+          <AppText variant="body" color={colors.textMuted} style={styles.note}>
+            {territorio}
           </AppText>
         ) : null}
-      </View>
-      {visto ? (
-        <View style={styles.when}>
-          <CalendarDays size={15} color={colors.textMuted} />
-          <AppText variant="body" color={colors.textMuted} style={styles.note}>
-            {formatarDataCurta(vistoEm)}
-          </AppText>
-        </View>
-      ) : pais.soberano ? null : (
-        <AppText variant="body" color={colors.textMuted} style={styles.note}>
-          território
-        </AppText>
-      )}
-    </Pressable>
+      </Pressable>
+      <View style={styles.line} />
+    </View>
   );
 }
 
+/** The circle, and the room of its touch area around it. */
+const CIRCLE = 24;
+const AROUND = (MIN_TOUCH - CIRCLE) / 2;
+
 const styles = StyleSheet.create({
-  row: {
-    marginHorizontal: spacing.xl,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.rowLine,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
+  // The circle lines up with the texts of the screen, and its touch area goes past them.
+  row: { paddingLeft: spacing.xl - AROUND, paddingRight: spacing.xl, flexDirection: 'row' },
+  touch: { width: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
+  open: { flex: 1, paddingLeft: 2, flexDirection: 'row', alignItems: 'center', gap: 14 },
+  line: {
+    position: 'absolute',
+    left: spacing.xl,
+    right: spacing.xl,
+    bottom: 0,
+    height: 1,
+    backgroundColor: colors.rowLine,
   },
   pressed: { opacity: 0.6 },
-  mark: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  mark: {
+    width: CIRCLE,
+    height: CIRCLE,
+    borderRadius: CIRCLE / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   seen: { backgroundColor: colors.accent },
   unseen: { borderWidth: 2, borderColor: colors.ring },
   name: { flex: 1 },

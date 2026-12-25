@@ -1,7 +1,7 @@
 import { PAISES, SOBERANOS, paisPorId } from '@/data/paises';
 import { getWorlds } from '@/data/world';
 
-import { buscarPaises, normalizar, ordenarVistos } from './busca';
+import { buscarPaises, normalizar, notaDaBusca, ordenarVistos } from './busca';
 import {
   contarPaises,
   descreverMarcacao,
@@ -165,6 +165,38 @@ describe('search and order', () => {
     expect(nomes('papua nova guine')).toEqual(['Papua-Nova Guiné']);
     expect(nomes('Guiné-Bissau')).toEqual(['Guiné-Bissau']);
     expect(nomes('estados   unidos')).toContain('Estados Unidos');
+  });
+
+  it.each([
+    ['holanda', 'Países Baixos', 'também: Holanda'],
+    ['EUA', 'Estados Unidos', 'também: EUA'],
+    ['inglat', 'Reino Unido', 'também: Inglaterra'],
+    ['gales', 'Reino Unido', 'também: País de Gales'],
+    ['cingapura', 'Singapura', 'também: Cingapura'],
+    ['vietnam', 'Vietnã', 'também: Vietnam'],
+    ['honiara', 'Ilhas Salomão', 'capital: Honiara'],
+    ['delhi', 'Índia', 'capital: Nova Délhi'],
+  ])('finds %s: %s, and says why', (texto, nome, nota) => {
+    const achados = buscarPaises(PAISES, texto, 'todos');
+    expect(achados.map((item) => item.nome)).toEqual([nome]);
+    expect(notaDaBusca(achados[0]!, texto)).toBe(nota);
+  });
+
+  it('puts what the name says before other names and capitals', () => {
+    const achados = buscarPaises(SOBERANOS, 'ho', 'todos');
+    const nomes = achados.map((item) => item.nome);
+    expect(nomes[0]).toBe('Honduras');
+    expect(nomes.slice(-2)).toEqual(['Países Baixos', 'Ilhas Salomão']);
+    expect(notaDaBusca(achados[0]!, 'ho')).toBeNull();
+    expect(notaDaBusca(achados[0]!, '')).toBeNull();
+  });
+
+  it('gives other names only where they add something to the name', () => {
+    for (const item of PAISES) {
+      for (const outro of item.outros ?? []) {
+        expect(normalizar(item.nome)).not.toContain(normalizar(outro));
+      }
+    }
   });
 
   it('puts names that start with the text first and respects the continent', () => {

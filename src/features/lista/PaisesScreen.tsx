@@ -1,18 +1,30 @@
+import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { ChevronLeft, CircleCheck, Globe, List, ListFilter, Search } from 'lucide-react-native';
+import { ChevronLeft, CircleCheck, Globe, List, ListFilter, Search, X } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Keyboard, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import {
+  FlatList,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  TextInput,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PAISES, SOBERANOS } from '@/data/paises';
-import { buscarPaises, ordenarVistos } from '@/domain/busca';
-import { contarPaises } from '@/domain/formatos';
+import { PAISES, SOBERANOS, paisPorId } from '@/data/paises';
+import { buscarPaises, notaDaBusca, ordenarVistos } from '@/domain/busca';
+import { contarPaises, descreverMarcacao } from '@/domain/formatos';
 import type { Filtro, Pais } from '@/domain/paises';
 import { calcularProgresso } from '@/domain/progresso';
+import { useLugarNaLista, type Mostrar } from '@/state/ListaProvider';
 import { usePedidos } from '@/state/PedidosProvider';
+import { useMarcacao } from '@/state/useMarcacao';
 import { useVistos } from '@/state/VistosProvider';
 import { colors, fontFamilies, radius, spacing } from '@/theme/tokens';
 import { AppText } from '@/ui/AppText';
+import { Aviso } from '@/ui/Aviso';
 import { IconButton } from '@/ui/IconButton';
 import { MIN_TOUCH } from '@/ui/layout';
 import { Menu, type MenuOption } from '@/ui/Menu';
@@ -25,9 +37,6 @@ import { OPCOES_DE_CONTINENTE } from './opcoesDeContinente';
 import { PaisRow, paisRowHeight } from './PaisRow';
 import { Resumo } from './Resumo';
 
-/** Which countries the list shows. */
-type Mostrar = 'todos' | 'vistos';
-
 const MOSTRAR: readonly MenuOption<Mostrar>[] = [
   { id: 'todos', label: 'Todos os países', icon: (color) => <List size={20} color={color} /> },
   { id: 'vistos', label: 'Só os vistos', icon: (color) => <CircleCheck size={20} color={color} /> },
@@ -38,27 +47,42 @@ const ROW_TOP = spacing.lg;
 const ROW_RIGHT = spacing.md;
 const ROW_GAP = spacing.sm;
 const MENU_TOP = ROW_TOP + MIN_TOUCH + 6;
+/** Rows drawn when the list opens: more than fit on the screen. */
+const FIRST_ROWS = 12;
+/** Room under the last row, so a notice never covers it for good. */
+const END_ROOM = 76;
 
 /**
  * The list of countries, opened from the globe: every country in alphabetical order, or only the
- * seen ones (the latest first, under the progress), with a search and a continent filter.
+ * seen ones (the latest first, under the progress), with a search and a continent filter. It opens
+ * where it was left.
  */
 export function PaisesScreen() {
   const router = useRouter();
   const { top, bottom } = useSafeAreaInsets();
   const { vistos } = useVistos();
   const { pedir } = usePedidos();
-  const [texto, setTexto] = useState('');
-  const [mostrar, setMostrar] = useState<Mostrar>('todos');
-  const [filtro, setFiltro] = useState<Filtro>('todos');
+  const { marcar, desmarcar, desfazer, aviso } = useMarcacao();
+  const { ler, lembrar } = useLugarNaLista();
+  const [inicio] = useState(ler);
+  const [texto, setTexto] = useState(inicio.texto);
+  const [mostrar, setMostrar] = useState<Mostrar>(inicio.mostrar);
+  const [filtro, setFiltro] = useState<Filtro>(inicio.filtro);
+  const [focado, setFocado] = useState(false);
   const [menu, setMenu] = useState<'mostrar' | 'onde' | null>(null);
   const altura = paisRowHeight(useWindowDimensions().fontScale);
 
   // Another search or filter is another list: it starts from its top.
   const lista = useRef<FlatList<Pais>>(null);
+  const aberta = useRef(false);
   useEffect(() => {
+    if (!aberta.current) {
+      aberta.current = true;
+      return;
+    }
+    lembrar({ texto, mostrar, filtro, rolagem: 0 });
     lista.current?.scrollToOffset({ offset: 0, animated: false });
-  }, [texto, mostrar, filtro]);
+  }, [texto, mostrar, filtro, lembrar]);
 
   const procurando = texto.trim() !== '';
   const soVistos = mostrar === 'vistos';
@@ -77,6 +101,16 @@ export function PaisesScreen() {
     },
     [pedir, router],
   );
+  const trocar = useCallback(
+    (pais: Pais) => {
+      // The notice comes up at the bottom, where the keyboard would hide it.
+      Keyboard.dismiss();
+      const mudou = vistos.has(pais.id) ? desmarcar(pais.id) : marcar(pais.id);
+      if (mudou) void Haptics.selectionAsync();
+    },
+    [desmarcar, marcar, vistos],
+  );
+  const paisDoAviso = aviso ? paisPorId(aviso.id) : undefined;
   const fecharMenu = useCallback(() => setMenu(null), []);
   const abrindo = useOpening();
   const abrirMenu = (qual: 'mostrar' | 'onde') => {
@@ -100,11 +134,13 @@ export function PaisesScreen() {
         <IconButton label="Voltar ao globo" onPress={() => router.back()} testID="lista-voltar">
           <ChevronLeft size={24} color={colors.text} />
         </IconButton>
-        <View style={styles.search}>
+        <View style={[styles.search, focado && styles.searching]}>
           <Search size={20} color={colors.textMuted} />
           <TextInput
             value={texto}
             onChangeText={setTexto}
+            onFocus={() => setFocado(true)}
+            onBlur={() => setFocado(false)}
             placeholder="Buscar país"
             placeholderTextColor={colors.textMuted}
             accessibilityLabel="Buscar país"
@@ -115,6 +151,19 @@ export function PaisesScreen() {
             style={styles.input}
             testID="paises-busca"
           />
+          {texto === '' ? null : (
+            <Pressable
+              role="button"
+              accessibilityLabel="Limpar a busca"
+              onPress={() => setTexto('')}
+              style={({ pressed }) => [styles.clear, pressed && styles.pressed]}
+              testID="paises-limpar"
+            >
+              <View style={styles.clearMark}>
+                <X size={14} color={colors.text} strokeWidth={2.6} />
+              </View>
+            </Pressable>
+          )}
         </View>
         <MenuButton
           label="Mostrar todos os países ou só os vistos"
@@ -149,7 +198,14 @@ export function PaisesScreen() {
         data={paises}
         keyExtractor={(pais) => pais.id}
         renderItem={({ item }) => (
-          <PaisRow pais={item} vistoEm={vistos.get(item.id)} height={altura} onPress={abrir} />
+          <PaisRow
+            pais={item}
+            vistoEm={vistos.get(item.id)}
+            nota={notaDaBusca(item, texto)}
+            height={altura}
+            onPress={abrir}
+            onTrocar={trocar}
+          />
         )}
         // The rows only have a known place while nothing of another height sits above them.
         getItemLayout={
@@ -172,10 +228,19 @@ export function PaisesScreen() {
         }
         // The list ends where Android's navigation buttons begin.
         style={{ marginBottom: bottom }}
+        contentContainerStyle={styles.rows}
+        contentOffset={{ x: 0, y: inicio.rolagem }}
+        onScroll={(event) => lembrar({ rolagem: event.nativeEvent.contentOffset.y })}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        initialNumToRender={12}
+        // Reopened far down: the rows there come first or, with no known place, all up to them.
+        initialScrollIndex={
+          comProgresso
+            ? undefined
+            : Math.max(0, Math.min(paises.length - 1, Math.floor(inicio.rolagem / altura)))
+        }
+        initialNumToRender={FIRST_ROWS + (comProgresso ? Math.ceil(inicio.rolagem / altura) : 0)}
         ListEmptyComponent={
           soVistos ? (
             <View style={styles.empty}>
@@ -201,6 +266,16 @@ export function PaisesScreen() {
         }
         testID="paises-lista"
       />
+
+      {aviso && paisDoAviso ? (
+        <View style={[styles.notice, { bottom: bottom + spacing.lg }]} pointerEvents="box-none">
+          <Aviso
+            key={`${aviso.id}-${aviso.visto}`}
+            texto={descreverMarcacao(paisDoAviso.nome, aviso.visto)}
+            onDesfazer={desfazer}
+          />
+        </View>
+      ) : null}
 
       {menu === 'mostrar' ? (
         <Menu
@@ -256,11 +331,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,
-    paddingHorizontal: 14,
+    paddingLeft: 14,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
   },
+  searching: { borderColor: colors.accent },
   input: {
     flex: 1,
     height: MIN_TOUCH,
@@ -269,6 +345,24 @@ const styles = StyleSheet.create({
     fontFamily: fontFamilies.regular,
     fontSize: 16,
   },
+  // As tall and wide as the field leaves room for, inside its border.
+  clear: {
+    width: MIN_TOUCH - 2,
+    height: MIN_TOUCH,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  clearMark: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.lineStrong,
+  },
+  pressed: { opacity: 0.6 },
+  rows: { paddingBottom: END_ROOM },
+  notice: { position: 'absolute', left: spacing.xl, right: spacing.xl },
   count: { paddingHorizontal: spacing.xl, paddingTop: spacing.xl, paddingBottom: 6 },
   progress: { paddingTop: spacing.xl, gap: 18 },
   latest: { paddingHorizontal: spacing.xl, paddingTop: spacing.xs, paddingBottom: 6 },

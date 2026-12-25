@@ -1,5 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import * as Haptics from 'expo-haptics';
+import { useEffect } from 'react';
 
 import { SOBERANOS } from '@/data/paises';
 import { listarVistos, marcarVisto } from '@/db/repositories/paisesVistos';
@@ -7,8 +8,9 @@ import { createTestDb } from '@/db/testing/createTestDb';
 import type { ContinenteId, Pais } from '@/domain/paises';
 import { hold, spinTo, zoomOut } from '@/features/globo/motion';
 import { mockAndroidBack } from '@/testing/androidBack';
+import { useVistos } from '@/state/VistosProvider';
 import { renderWithProviders } from '@/testing/renderWithProviders';
-import { router } from '@/testing/router';
+import { foco, router } from '@/testing/router';
 
 import { MapaScreen } from './MapaScreen';
 
@@ -298,6 +300,62 @@ describe('MapaScreen: a continent completed', () => {
 
     expect(screen.queryByTestId('pais-sheet')).toBeNull();
     expect(screen.getByText('Você viu todos os países da América do Sul.')).toBeOnTheScreen();
+  });
+
+  describe('from the list, over the map', () => {
+    /** What the list does to the seen countries while it covers the map. */
+    const lista: { marcar: (id: string) => void; desmarcar: (id: string) => void } = {
+      marcar: () => {},
+      desmarcar: () => {},
+    };
+    function Lista() {
+      const { marcar, desmarcar } = useVistos();
+      useEffect(() => {
+        Object.assign(lista, { marcar, desmarcar });
+      });
+      return null;
+    }
+    const abrirMapa = () =>
+      renderWithProviders(
+        <>
+          <MapaScreen />
+          <Lista />
+        </>,
+        { db: quaseCompleto('america-sul', 'URY') },
+      );
+
+    it('celebrates when the map is back, not before', async () => {
+      await abrirMapa();
+      await act(async () => foco.sair());
+      await act(async () => lista.marcar('URY'));
+      await wait(6000);
+      expect(screen.queryByTestId('mapa-completo')).toBeNull();
+
+      await act(async () => foco.voltar());
+      expect(screen.getByText('Você viu todos os países da América do Sul.')).toBeOnTheScreen();
+    });
+
+    it('waits for the card of a country opened there', async () => {
+      const { pedir } = await abrirMapa();
+      await act(async () => foco.sair());
+      await act(async () => lista.marcar('URY'));
+      await act(async () => pedir({ tipo: 'pais', id: 'JPN' }));
+      await act(async () => foco.voltar());
+      expect(screen.queryByTestId('mapa-completo')).toBeNull();
+
+      await fireEvent.press(screen.getByRole('button', { name: 'Fechar o cartão' }));
+      expect(screen.getByText('CONTINENTE COMPLETO')).toBeOnTheScreen();
+    });
+
+    it('does not celebrate a mark taken back there', async () => {
+      await abrirMapa();
+      await act(async () => foco.sair());
+      await act(async () => lista.marcar('URY'));
+      await act(async () => lista.desmarcar('URY'));
+      await act(async () => foco.voltar());
+
+      expect(screen.queryByTestId('mapa-completo')).toBeNull();
+    });
   });
 
   it('leaves the card open when the country marked completes nothing', async () => {
