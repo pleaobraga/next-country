@@ -20,7 +20,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { colors } from '@/theme/tokens';
 
-import { countryAt, pointUnder } from './hitTest';
+import { countryAt, nearestTiny, pointUnder } from './hitTest';
 import { traceCountries } from './traceCountries';
 import type { World } from './world';
 
@@ -62,6 +62,8 @@ export const MIN_ZOOM = 1;
 export const MAX_ZOOM = 8;
 /** Where a double tap zooms to; a second one goes back to the whole globe. */
 export const DOUBLE_TAP_ZOOM = 3;
+/** A value of `reveal` that lights every seen country, those marked later included. */
+export const EVERY_ONE_LIT = 100000;
 /** The detailed outlines are drawn once the sphere's radius passes this, in canvas units. */
 const HIGH_DETAIL_RADIUS = 330;
 /** The globe cannot be tipped all the way to a pole. */
@@ -72,6 +74,14 @@ const RADIUS_SHARE = 0.47;
 const DOT_BELOW = 3;
 /** How far from a small country a touch still picks it, in canvas units. */
 const TOUCH_SLACK = 14;
+/** The same for one inside a bigger country (the Vatican), which must stay easy to touch too. */
+const TINY_SLACK = 10;
+/** A country smaller than this on screen is tiny: a finger cannot aim inside it. */
+const TINY_BELOW = 2 * DOT_BELOW;
+/** How far a finger may slide and still be a tap; farther, it is a drag. */
+const TAP_SLIDE = 10;
+/** How far apart, at most, the two taps of a double tap are. */
+const DOUBLE_TAP_SPREAD = 40;
 /** How much of the sea's colour covers a country outside the picked continent. */
 const DIM_COVER = 0.62;
 
@@ -81,7 +91,7 @@ export function useGlobeValues(): GlobeValues {
   const lat = useSharedValue((18 * Math.PI) / 180);
   const zoom = useSharedValue(1);
   const focusT = useSharedValue(0);
-  const reveal = useSharedValue(100000);
+  const reveal = useSharedValue(EVERY_ONE_LIT);
   const focusFill = useSharedValue(0);
   const focusStroke = useSharedValue(0);
   const pulse = useSharedValue(1);
@@ -337,9 +347,15 @@ export function Globe({
         return;
       }
       const index = countryAt(high, point, TOUCH_SLACK / size);
-      onTap(index >= 0 ? high.ids[index]! : null);
+      const under = index >= 0 ? high.ids[index]! : null;
+      // The tiny countries have a dot once the globe is near enough: a touch by it means them.
+      const tiny =
+        size >= HIGH_DETAIL_RADIUS
+          ? nearestTiny(places, point, under, TINY_BELOW / size, TINY_SLACK / size)
+          : null;
+      onTap(tiny ?? under);
     },
-    [home, focus, focusT, zoom, lon, lat, high, onTap],
+    [home, focus, focusT, zoom, lon, lat, high, places, onTap],
   );
 
   const held = useSharedValue(false);
@@ -383,6 +399,7 @@ export function Globe({
     enabled: interactive,
     numberOfTaps: 2,
     maxDelay: 220,
+    maxDistance: DOUBLE_TAP_SPREAD,
     onActivate: (event) => {
       if (!reaches(event.x, event.y)) return;
       zoom.set(
@@ -392,6 +409,8 @@ export function Globe({
   });
   const tap = useTapGesture({
     enabled: interactive,
+    // Without a limit, a quick drag would end as a tap on whatever is under the finger.
+    maxDistance: TAP_SLIDE,
     onActivate: (event) => {
       if (reaches(event.x, event.y)) scheduleOnRN(pick, event.x, event.y);
     },

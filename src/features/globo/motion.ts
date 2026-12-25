@@ -1,10 +1,17 @@
-import { Easing, ReduceMotion, withDelay, withSequence, withTiming } from 'react-native-reanimated';
+import {
+  Easing,
+  ReduceMotion,
+  cancelAnimation,
+  withDelay,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import type { Pais } from '@/domain/paises';
 import { durations } from '@/theme/tokens';
 
-import { MAX_ZOOM, type GlobeValues } from './Globe';
+import { EVERY_ONE_LIT, MAX_ZOOM, type GlobeValues } from './Globe';
 
 const RAD = Math.PI / 180;
 const TURN = 2 * Math.PI;
@@ -93,6 +100,12 @@ export function setFocus(values: GlobeValues, focused: boolean): void {
   );
 }
 
+/** Stops the globe where it is: a draw or a flight that was given up. */
+export function hold(values: GlobeValues): void {
+  cancelAnimation(values.lon);
+  cancelAnimation(values.lat);
+}
+
 /** Back to the whole globe in view, keeping the side it is turned to. */
 export function zoomOut(values: GlobeValues): void {
   values.zoom.set(withTiming(1, { duration: durations.focus, easing: Easing.inOut(Easing.cubic) }));
@@ -110,11 +123,20 @@ export function pulse(values: GlobeValues): void {
   values.pulse.set(withTiming(1, { duration: durations.lightUp, easing: Easing.out(Easing.quad) }));
 }
 
-/** The opening: the seen countries light up one after the other. */
+/**
+ * The opening: the `count` countries seen so far light up one after the other. Then the limit goes
+ * away, so a country marked later lights up too.
+ */
 export function reveal(values: GlobeValues, count: number): void {
   values.reveal.set(0);
   values.reveal.set(
-    withDelay(250, withTiming(count, { duration: durations.reveal, easing: Easing.linear })),
+    withSequence(
+      // The wait is a step of its own: Reanimated starts a sequence from the wrong value when a
+      // `withDelay` comes first in it.
+      withTiming(0, { duration: 250 }),
+      withTiming(count, { duration: durations.reveal, easing: Easing.linear }),
+      withTiming(EVERY_ONE_LIT, { duration: 0 }),
+    ),
   );
 }
 

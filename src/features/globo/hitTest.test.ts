@@ -1,6 +1,7 @@
-import { getWorlds } from '@/data/world';
+import { PAISES } from '@/data/paises';
+import { getPlaces, getWorlds } from '@/data/world';
 
-import { countryAt, pointUnder, vectorOf } from './hitTest';
+import { countryAt, nearestTiny, pointUnder, vectorOf } from './hitTest';
 
 const world = getWorlds().high;
 const at = (lon: number, lat: number, slack = 0) =>
@@ -48,5 +49,44 @@ describe('pointUnder', () => {
 
   it('is nothing outside the sphere', () => {
     expect(pointUnder(0.9, 0.9, 0, 0)).toBeNull();
+  });
+});
+
+describe('nearestTiny', () => {
+  const places = getPlaces();
+  const RAD = Math.PI / 180;
+  /** What a touch `off` units to the right of a country's middle picks, with a globe of `radius`. */
+  const touch = (id: string, off: number, radius: number) => {
+    const pais = PAISES.find((item) => item.id === id)!;
+    const point = pointUnder(off / radius, 0, pais.lon * RAD, pais.lat * RAD)!;
+    const under = world.ids[countryAt(world, point, 14 / radius)] ?? null;
+    return nearestTiny(places, point, under, 6 / radius, 10 / radius) ?? under;
+  };
+
+  it.each(['VAT', 'SMR', 'AND', 'LIE', 'MCO', 'LUX'])(
+    'picks %s with the finger 6 units off its middle',
+    (id) => {
+      for (const radius of [340, 700, 1350]) expect(touch(id, 6, radius)).toBe(id);
+    },
+  );
+
+  it('leaves the big country around it easy to touch', () => {
+    expect(touch('ITA', 0, 340)).toBe('ITA');
+    expect(touch('ITA', 0, 1350)).toBe('ITA');
+    expect(touch('BEL', 0, 340)).toBe('BEL');
+    expect(touch('VAT', 14, 1350)).toBe('ITA');
+  });
+
+  it('picks every country touched on its middle', () => {
+    for (const radius of [340, 700, 1350]) {
+      const wrong = PAISES.filter((pais) => {
+        const point = vectorOf(pais.lon, pais.lat);
+        const under = world.ids[countryAt(world, point, 14 / radius)] ?? null;
+        const tiny = nearestTiny(places, point, under, 6 / radius, 10 / radius);
+        // New Zealand's middle is in the sea between its islands; no tiny country may take it.
+        return tiny !== null && tiny !== pais.id;
+      });
+      expect(wrong.map((pais) => pais.nome)).toEqual([]);
+    }
   });
 });

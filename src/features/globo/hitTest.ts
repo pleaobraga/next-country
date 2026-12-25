@@ -1,3 +1,4 @@
+import type { Places } from './Globe';
 import type { World } from './world';
 
 /** A point of the unit sphere, in the axes `buildWorld` uses. */
@@ -93,6 +94,35 @@ export function countryAt(world: World, point: Vector, slack: number): number {
       }
     }
     if (inside) return country;
+  }
+  return nearest;
+}
+
+/**
+ * The country of `places` that is too small to aim at and closest to `point`, or `null`. It has to
+ * be within `slack` radians of the point, and closer to it than the middle of `under`, the country
+ * the point is on: a touch in the middle of Belgium is Belgium, not Luxembourg.
+ */
+export function nearestTiny(
+  places: Places,
+  point: Vector,
+  under: string | null,
+  tinySine: number,
+  slack: number,
+): string | null {
+  const { ids, xyz, size } = places;
+  const nearness = (index: number) =>
+    xyz[index * 3]! * point.x + xyz[index * 3 + 1]! * point.y + xyz[index * 3 + 2]! * point.z;
+  const underAt = under === null ? -1 : ids.indexOf(under);
+  let best = Math.max(Math.cos(slack), underAt >= 0 ? nearness(underAt) : -1);
+  let nearest: string | null = null;
+  for (let index = 0; index < ids.length; index++) {
+    if (size[index]! >= tinySine) continue;
+    const near = nearness(index);
+    if (near > best) {
+      best = near;
+      nearest = ids[index]!;
+    }
   }
   return nearest;
 }
