@@ -11,6 +11,8 @@ export type AppTextProps = {
   numberOfLines?: number;
   /** Shrinks the text until it fits in `numberOfLines`. */
   adjustsFontSizeToFit?: boolean;
+  /** Off for text that keeps its size whatever Android's text size is. */
+  allowFontScaling?: boolean;
   testID?: string;
   /** What a screen reader says in place of the text. */
   accessibilityLabel?: string;
@@ -24,6 +26,7 @@ export function AppText({
   style,
   numberOfLines,
   adjustsFontSizeToFit,
+  allowFontScaling,
   testID,
   accessibilityLabel,
 }: AppTextProps) {
@@ -32,6 +35,7 @@ export function AppText({
       style={[typography[variant], { color: color ?? colors.text }, style]}
       numberOfLines={numberOfLines}
       adjustsFontSizeToFit={adjustsFontSizeToFit}
+      allowFontScaling={allowFontScaling}
       testID={testID}
       accessibilityLabel={accessibilityLabel}
     >

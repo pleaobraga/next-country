@@ -1,13 +1,16 @@
 import { Check, X } from 'lucide-react-native';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaFrame } from 'react-native-safe-area-context';
 
 import { formatarDataLonga, formatarIdiomas, formatarPopulacao } from '@/domain/formatos';
 import { nomeDoContinente, type Pais } from '@/domain/paises';
 import { colors, fontFamilies, radius, spacing } from '@/theme/tokens';
 import { AppText } from '@/ui/AppText';
+import { BigName } from '@/ui/BigName';
 import { Button } from '@/ui/Button';
 import { Fact } from '@/ui/Fact';
 import { IconButton } from '@/ui/IconButton';
+import { MIN_TOUCH } from '@/ui/layout';
 import { Sheet } from '@/ui/Sheet';
 
 type Props = {
@@ -19,25 +22,29 @@ type Props = {
   onFechar: () => void;
 };
 
+/** The room of the flag beside the name. */
+const FLAG = 48;
+
 /** The card of a country picked on the globe: what it is, and the button that marks it. */
 export function PaisSheet({ pais, vistoEm, onMarcar, onDesmarcar, onFechar }: Props) {
   const idiomas = formatarIdiomas(pais.idiomas);
+  const { width } = useSafeAreaFrame();
   return (
     <Sheet testID="pais-sheet">
       <View style={styles.handle} />
       <View style={styles.head}>
-        <AppText variant="display" style={styles.flag}>
+        <AppText variant="display" allowFontScaling={false} style={styles.flag}>
           {pais.bandeira}
         </AppText>
-        <AppText
-          variant="display"
-          style={styles.name}
-          numberOfLines={2}
-          adjustsFontSizeToFit
-          testID="pais-nome"
-        >
-          {pais.nome.toLocaleUpperCase('pt-BR')}
-        </AppText>
+        <View style={styles.name}>
+          <BigName
+            width={width - 2 * spacing.xl - FLAG - MIN_TOUCH - 2 * spacing.md}
+            size={46}
+            testID="pais-nome"
+          >
+            {pais.nome}
+          </BigName>
+        </View>
         <IconButton label="Fechar o cartão" onPress={onFechar} testID="pais-fechar">
           <X size={22} color={colors.textMuted} />
         </IconButton>
@@ -98,8 +105,8 @@ const styles = StyleSheet.create({
     marginBottom: spacing.md,
   },
   head: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.md },
-  flag: { fontSize: 36, lineHeight: 46 },
-  name: { flex: 1, fontSize: 46, lineHeight: 46, letterSpacing: 0.5 },
+  flag: { width: FLAG, fontSize: 36, lineHeight: 46 },
+  name: { flex: 1 },
   badge: {
     alignSelf: 'flex-start',
     height: 32,
@@ -114,5 +121,5 @@ const styles = StyleSheet.create({
   },
   badgeText: { fontFamily: fontFamilies.semiBold, fontSize: 14, lineHeight: 18 },
   facts: { gap: 14, marginTop: spacing.xs, marginBottom: spacing.lg },
-  row: { flexDirection: 'row', gap: spacing.md },
+  row: { flexDirection: 'row', flexWrap: 'wrap', columnGap: spacing.md, rowGap: 14 },
 });

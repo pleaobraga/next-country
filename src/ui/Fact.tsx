@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { colors, fontFamilies } from '@/theme/tokens';
 
@@ -6,10 +6,17 @@ import { AppText } from './AppText';
 
 type Props = { label: string; value: string };
 
-/** A small label over a value: "CAPITAL / Tóquio". */
+/** The room a fact needs for its longest word at the usual text size. */
+const MIN_WIDTH = 88;
+
+/**
+ * A small label over a value: "CAPITAL / Tóquio". Facts share a row that wraps: with larger text
+ * fewer of them fit side by side.
+ */
 export function Fact({ label, value }: Props) {
+  const { fontScale } = useWindowDimensions();
   return (
-    <View style={styles.fact}>
+    <View style={[styles.fact, { minWidth: MIN_WIDTH * fontScale }]}>
       <AppText variant="caption" color={colors.textMuted} style={styles.label}>
         {label}
       </AppText>
