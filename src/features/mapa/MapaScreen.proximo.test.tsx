@@ -169,6 +169,15 @@ describe('MapaScreen: the next country', () => {
     expect(screen.queryByTestId('proximo-pais')).toBeNull();
   });
 
+  it('leaves when thrown so fast that the drag is only recognized as it ends', async () => {
+    const { db } = await abrirCom('MDG');
+
+    await arrastar(0, -1500);
+
+    expect(screen.queryByTestId('proximo-pais')).toBeNull();
+    expect(lerPreferencia(db, 'proximo')).toBeNull();
+  });
+
   it('is put aside from the X, and comes back with the undo', async () => {
     const { db } = await abrirCom('MDG');
 

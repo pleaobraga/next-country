@@ -32,7 +32,7 @@ const LEFT = 14;
 const GRIP = 12;
 /** Let go past this distance, or this fast (dp/s), the strip leaves; before it, it goes back. */
 const FAR = 90;
-const FAST = 700;
+const FAST = 300;
 /** How long the strip takes to leave or to go back, in ms. */
 const SLIDE = 200;
 
@@ -69,9 +69,10 @@ export function ProximoPais({ pais, onAbrir, onMarcar, onTirar }: Props) {
     },
     onDeactivate: (event) => {
       if (leaving.get()) return;
-      const flung = Math.abs(event.velocityX) > FAST && event.velocityX * event.translationX > 0;
+      // The distance counts from where the drag was recognized: zero, when the finger was that fast.
+      const flung = Math.abs(event.velocityX) > FAST && event.velocityX * event.translationX >= 0;
       if (!event.canceled && (Math.abs(event.translationX) > FAR || flung)) {
-        leave(Math.sign(event.translationX));
+        leave(Math.sign(flung ? event.velocityX : event.translationX));
       } else {
         x.set(withTiming(0, { duration: SLIDE }));
       }
