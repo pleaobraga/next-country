@@ -21,9 +21,11 @@ export const colors = {
   /** The globe: the sea inside the sphere, its edge, and land not seen yet. */
   sphere: '#122540',
   rim: '#2F4466',
-  land: '#2B3D59',
+  land: '#4A6187',
+  /** The land of the continent picked on the first screen. */
+  landPicked: '#5B749B',
   /** The dot that stands for a country too small to draw. */
-  dot: '#4A6187',
+  dot: '#8AA2C6',
   /** A country already seen, and the one just drawn. */
   seen: '#F2B441',
   picked: '#FFFFFF',

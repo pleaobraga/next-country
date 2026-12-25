@@ -8,6 +8,7 @@ import { SOBERANOS } from '@/data/paises';
 import { CONTINENTES, TODOS, type Filtro } from '@/domain/paises';
 import { candidatos } from '@/domain/sorteio';
 import { usePedidos } from '@/state/PedidosProvider';
+import { useSorteio } from '@/state/SorteioProvider';
 import { useVistos } from '@/state/VistosProvider';
 import { colors, fontFamilies, radius, spacing } from '@/theme/tokens';
 import { AppText } from '@/ui/AppText';
@@ -15,20 +16,24 @@ import { Button } from '@/ui/Button';
 import { IconButton } from '@/ui/IconButton';
 import { useOpening } from '@/ui/useOpening';
 
-const OPCOES = [TODOS, ...CONTINENTES] as { id: Filtro; nome: string; sortear: string }[];
+const OPCOES = [TODOS, ...CONTINENTES] as { id: Filtro; nome: string }[];
 
 /** With text larger than this a continent's name may take more than one line. */
 const ONE_LINE_UP_TO = 1.15;
 /** The room of the longest word ("continentes"): without it, the count goes under the name. */
 const NAME_WIDTH = 90;
 
-/** Where the next country comes from: every continent, or one of them. */
+/**
+ * Where the next country comes from: every continent, or one of them. The last one drawn from comes
+ * picked, while it has countries left.
+ */
 export function SortearScreen() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const params = useLocalSearchParams<{ filtro?: string }>();
   const { vistos } = useVistos();
   const { pedir } = usePedidos();
+  const { ultimoContinente, lembrarContinente } = useSorteio();
   const abrindo = useOpening();
   const { fontScale } = useWindowDimensions();
   const umaLinha = fontScale <= ONE_LINE_UP_TO;
@@ -38,16 +43,17 @@ export function SortearScreen() {
       new Map(OPCOES.map((opcao) => [opcao.id, candidatos(SOBERANOS, vistos, opcao.id).length])),
     [vistos],
   );
-  const pedido = OPCOES.find((opcao) => opcao.id === params.filtro)?.id ?? 'todos';
+  const pedido =
+    OPCOES.find((opcao) => opcao.id === params.filtro)?.id ?? ultimoContinente ?? 'todos';
   const [escolhido, setEscolhido] = useState<Filtro>(
     (faltam.get(pedido) ?? 0) > 0 ? pedido : 'todos',
   );
-  const opcao = OPCOES.find((item) => item.id === escolhido)!;
   const acabou = faltam.get('todos') === 0;
 
   const sortear = () => {
     // A double tap on the first screen's button would draw before a continent could be picked.
     if (abrindo()) return;
+    lembrarContinente(escolhido);
     pedir({ tipo: 'sorteio', filtro: escolhido });
     router.back();
   };
@@ -84,6 +90,8 @@ export function SortearScreen() {
         {OPCOES.map((item) => {
           const restam = faltam.get(item.id) ?? 0;
           const on = item.id === escolhido && restam > 0;
+          // Says why a continent comes picked; "todos" is where everyone starts.
+          const ultimo = item.id === ultimoContinente && item.id !== 'todos' && restam > 0;
           return (
             <Pressable
               key={item.id}
@@ -98,14 +106,21 @@ export function SortearScreen() {
                 {on ? <View style={styles.dot} /> : null}
               </View>
               <View style={styles.texts}>
-                <AppText
-                  variant="body"
-                  numberOfLines={umaLinha ? 1 : undefined}
-                  adjustsFontSizeToFit={umaLinha}
-                  style={[styles.name, { minWidth: NAME_WIDTH * fontScale }]}
-                >
-                  {item.nome}
-                </AppText>
+                <View style={[styles.names, { minWidth: NAME_WIDTH * fontScale }]}>
+                  <AppText
+                    variant="body"
+                    numberOfLines={umaLinha ? 1 : undefined}
+                    adjustsFontSizeToFit={umaLinha}
+                    style={styles.name}
+                  >
+                    {item.nome}
+                  </AppText>
+                  {ultimo ? (
+                    <AppText variant="caption" color={colors.textMuted} style={styles.last}>
+                      sua última escolha
+                    </AppText>
+                  ) : null}
+                </View>
                 <AppText variant="body" color={colors.textMuted} style={styles.left}>
                   {restam === 0 ? 'completo' : restam === 1 ? 'falta 1' : `faltam ${restam}`}
                 </AppText>
@@ -116,7 +131,7 @@ export function SortearScreen() {
       </ScrollView>
       <View style={styles.foot}>
         <Button
-          label={opcao.sortear}
+          label={escolhido === 'todos' ? 'Sortear entre todos' : 'Sortear neste continente'}
           onPress={sortear}
           disabled={acabou || (faltam.get(escolhido) ?? 0) === 0}
           icon={(color) => <Shuffle size={22} color={color} />}
@@ -171,7 +186,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     columnGap: spacing.md,
   },
-  name: { flex: 1, fontFamily: fontFamilies.semiBold, fontSize: 16 },
+  names: { flex: 1 },
+  name: { fontFamily: fontFamilies.semiBold, fontSize: 16 },
+  last: { lineHeight: 17 },
   left: { fontSize: 14, fontVariant: ['tabular-nums'] },
   foot: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.lg },
 });

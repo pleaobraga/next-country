@@ -32,24 +32,24 @@ export type Pais = {
 export type Continente = {
   id: ContinenteId;
   nome: string;
-  /** The label of the button that draws from it. */
-  sortear: string;
+  /** Where the draw is happening, as in "Sortear na África". */
+  onde: string;
 };
 
 export const CONTINENTES: readonly Continente[] = [
-  { id: 'africa', nome: 'África', sortear: 'Sortear na África' },
+  { id: 'africa', nome: 'África', onde: 'na África' },
   {
     id: 'america-norte',
     nome: 'América do Norte e Central',
-    sortear: 'Sortear na América do Norte',
+    onde: 'na América do Norte e Central',
   },
-  { id: 'america-sul', nome: 'América do Sul', sortear: 'Sortear na América do Sul' },
-  { id: 'asia', nome: 'Ásia', sortear: 'Sortear na Ásia' },
-  { id: 'europa', nome: 'Europa', sortear: 'Sortear na Europa' },
-  { id: 'oceania', nome: 'Oceania', sortear: 'Sortear na Oceania' },
+  { id: 'america-sul', nome: 'América do Sul', onde: 'na América do Sul' },
+  { id: 'asia', nome: 'Ásia', onde: 'na Ásia' },
+  { id: 'europa', nome: 'Europa', onde: 'na Europa' },
+  { id: 'oceania', nome: 'Oceania', onde: 'na Oceania' },
 ];
 
-export const TODOS = { id: 'todos', nome: 'Todos os continentes', sortear: 'Sortear entre todos' };
+export const TODOS = { id: 'todos', nome: 'Todos os continentes', onde: 'entre todos' };
 
 export function nomeDoContinente(id: ContinenteId): string {
   return CONTINENTES.find((continente) => continente.id === id)!.nome;

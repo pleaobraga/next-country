@@ -1,4 +1,15 @@
-import { Canvas, Circle, FillType, Group, Path, Skia, rect } from '@shopify/react-native-skia';
+import {
+  Canvas,
+  Circle,
+  FillType,
+  Group,
+  LinearGradient,
+  Path,
+  Rect as Area,
+  Skia,
+  rect,
+  vec,
+} from '@shopify/react-native-skia';
 import { useCallback, useMemo } from 'react';
 import {
   GestureDetector,
@@ -90,6 +101,11 @@ const DIM_COVER = 0.62;
 /** The Atlantic, as on the approved screen: where the globe faces when it starts. */
 const START = { lon: -18, lat: 18 };
 
+/** How far the shade under Android's clock takes to fade away, in canvas units. */
+const SHADE_FADE = 25;
+/** The shade is the background's colour, almost solid and then none of it. */
+const SHADE = [`${colors.background}D1`, `${colors.background}D1`, `${colors.background}00`];
+
 /** Starts facing `start` (in degrees), with every seen country lit. */
 export function useGlobeValues(start: { lon: number; lat: number } = START): GlobeValues {
   const lon = useSharedValue((start.lon * Math.PI) / 180);
@@ -161,6 +177,8 @@ type Props = {
   glowIds: readonly string[];
   /** The countries that stay bright while `values.dim` dims the rest: a picked continent. */
   litIds: readonly string[];
+  /** How tall Android's status bar is: a shade over the globe keeps the clock readable there. */
+  statusBar: number;
   /** Size of the canvas. */
   width: number;
   height: number;
@@ -188,6 +206,7 @@ export function Globe({
   nextId,
   glowIds,
   litIds,
+  statusBar,
   width,
   height,
   home,
@@ -450,7 +469,7 @@ export function Globe({
           <Circle cx={cx} cy={cy} r={radius} color={colors.sphere} />
           <Path path={landPath} color={colors.land} />
           <Path path={landPath} {...border} />
-          <Path path={litPath} color={colors.lineStrong} opacity={litShow} />
+          <Path path={litPath} color={colors.landPicked} opacity={litShow} />
           <Path path={litPath} {...border} opacity={litShow} />
           <Path path={unseenDotsPath} color={colors.dot} />
           <Path path={seenPath} color={colors.seen} />
@@ -488,6 +507,16 @@ export function Globe({
           />
           <Circle cx={cx} cy={cy} r={radius} color={colors.rim} style="stroke" strokeWidth={1.5} />
         </Group>
+        {statusBar > 0 ? (
+          <Area x={0} y={0} width={width} height={statusBar + SHADE_FADE}>
+            <LinearGradient
+              start={vec(0, 0)}
+              end={vec(0, statusBar + SHADE_FADE)}
+              colors={SHADE}
+              positions={[0, statusBar / (statusBar + SHADE_FADE), 1]}
+            />
+          </Area>
+        ) : null}
       </Canvas>
     </GestureDetector>
   );

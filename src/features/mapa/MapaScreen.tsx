@@ -51,6 +51,8 @@ import { Button } from '@/ui/Button';
 import { IconButton } from '@/ui/IconButton';
 import { Menu } from '@/ui/Menu';
 
+import { DicaInicial } from './DicaInicial';
+
 /** What the screen is showing: the globe with its two buttons, or a country over it. */
 type Modo =
   | { tipo: 'mapa' }
@@ -424,7 +426,7 @@ export function MapaScreen() {
   const filtroAtual = modo.tipo === 'sorteando' || modo.tipo === 'sorteado' ? modo.filtro : 'todos';
   const ondeSorteia = (
     filtroAtual === 'todos' ? TODOS : CONTINENTES.find((item) => item.id === filtroAtual)!
-  ).sortear.replace('Sortear ', '');
+  ).onde;
   const paisDoAviso = aviso ? paisPorId(aviso.id) : undefined;
   const avisoNaTela =
     aviso && paisDoAviso ? (
@@ -447,6 +449,7 @@ export function MapaScreen() {
           nextId={paisProximo?.id ?? null}
           glowIds={glowIds}
           litIds={litIds}
+          statusBar={insets.top}
           width={canvas.width}
           height={canvas.height}
           home={home}
@@ -496,6 +499,7 @@ export function MapaScreen() {
           pointerEvents="box-none"
         >
           {noMapa ? avisoNaTela : null}
+          {vistos.size === 0 && !paisProximo && !avisoNaTela ? <DicaInicial /> : null}
           {paisProximo ? (
             <ProximoPais
               pais={paisProximo}

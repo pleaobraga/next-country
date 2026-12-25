@@ -41,8 +41,11 @@ jest.mock('@shopify/react-native-skia', () => {
     Group: ({ children }: { children: unknown }) => children,
     Circle: () => null,
     Path: () => null,
+    Rect: () => null,
+    LinearGradient: () => null,
     FillType: { Winding: 0, EvenOdd: 1 },
     Skia: { PathBuilder: { Make: builder } },
     rect: (x: number, y: number, width: number, height: number) => ({ x, y, width, height }),
+    vec: (x: number, y: number) => ({ x, y }),
   };
 });

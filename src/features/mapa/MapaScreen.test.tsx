@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
 
 import { listarVistos, marcarVisto } from '@/db/repositories/paisesVistos';
+import { guardarPreferencia } from '@/db/repositories/preferencias';
 import { createTestDb } from '@/db/testing/createTestDb';
 import { mockAndroidBack } from '@/testing/androidBack';
 import { renderWithProviders } from '@/testing/renderWithProviders';
@@ -32,6 +33,27 @@ describe('MapaScreen', () => {
     expect(screen.queryByText('POR CONTINENTE')).toBeNull();
     expect(screen.queryByText('Já vi')).toBeNull();
     expect(screen.queryByTestId('mapa-buscar')).toBeNull();
+  });
+
+  it('tells what to do first while no country is marked', async () => {
+    const { pedir } = await renderWithProviders(<MapaScreen />);
+    const dica = 'Toque num país para marcar os que você já viu.';
+    expect(screen.getByText(dica)).toBeOnTheScreen();
+
+    await act(async () => pedir({ tipo: 'pais', id: 'JPN' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Marcar como visto' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Fechar o cartão' }));
+
+    expect(screen.queryByText(dica)).toBeNull();
+  });
+
+  it('gives its place to the next country', async () => {
+    const db = createTestDb();
+    guardarPreferencia(db, 'proximo', 'MDG');
+    await renderWithProviders(<MapaScreen />, { db });
+
+    expect(screen.queryByTestId('dica-inicial')).toBeNull();
+    expect(screen.getByTestId('proximo-pais')).toBeOnTheScreen();
   });
 
   it('draws the globe once it knows how much room it has', async () => {
