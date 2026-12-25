@@ -14,6 +14,8 @@ type Props = { children: ReactNode; testID?: string };
 
 /** How far below its place the panel starts: more than any panel is tall. */
 const START = 480;
+/** How far the panel goes on under the screen's edge, so its bounce never shows a gap there. */
+const UNDER = 24;
 
 /**
  * A panel that comes up from the bottom of the screen with a spring and leaves the same way.
@@ -21,11 +23,9 @@ const START = 480;
  */
 export function Sheet({ children, testID }: Props) {
   const { bottom } = useSafeAreaInsets();
-  // Moved by hand, not by a layout animation: the screen grows while the panel comes up (the
-  // tab bar leaves), and a layout animation would keep aiming at where the bottom used to be.
   const offset = useSharedValue(START);
   useEffect(() => {
-    offset.set(withSpring(0, { damping: 22, stiffness: 190 }));
+    offset.set(withSpring(0, { mass: 1, damping: 22, stiffness: 190 }));
   }, [offset]);
   const rise = useAnimatedStyle(() => ({ transform: [{ translateY: offset.get() }] }));
 
@@ -33,7 +33,7 @@ export function Sheet({ children, testID }: Props) {
     <Animated.View
       testID={testID}
       exiting={SlideOutDown.duration(durations.sheet / 2)}
-      style={[styles.sheet, { paddingBottom: spacing.xl + bottom }, rise]}
+      style={[styles.sheet, { paddingBottom: spacing.xl + bottom + UNDER }, rise]}
     >
       {children}
     </Animated.View>
@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: 0,
+    bottom: -UNDER,
     backgroundColor: colors.surface,
     borderTopLeftRadius: radius.sheet,
     borderTopRightRadius: radius.sheet,
