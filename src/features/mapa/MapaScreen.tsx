@@ -22,6 +22,7 @@ import { sortearPais } from '@/domain/sorteio';
 import { Globe, useGlobeValues, type Rect } from '@/features/globo/Globe';
 import {
   flyTo,
+  hold,
   pulse,
   reveal,
   setDim,
@@ -59,8 +60,11 @@ const SHEET_ROOM = 340;
 const DRAW_ROOM = 88;
 /** The gap between the two buttons at the top, and between them and the menu under them. */
 const BUTTON_GAP = 4;
+const PILL_HEIGHT = 44;
 /** How long a marked country keeps the screen before the map comes back, in ms. */
 const AFTER_MARK = 750;
+/** How long a country just marked cannot be unmarked, in ms: see `desmarcarNoCartao`. */
+const UNMARK_GUARD = 1000;
 /** How long the notice of a completed continent stays, in ms. */
 const CELEBRATION = 5200;
 
@@ -103,6 +107,8 @@ export function MapaScreen() {
   /** Counts the draws and closings, so a spin that ends after the screen moved on is ignored. */
   const vez = useRef(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  /** The continent the last mark completed: celebrated as soon as the map is back. */
+  const aComemorar = useRef<ContinenteId | null>(null);
 
   const progresso = useMemo(() => calcularProgresso(PAISES, vistos), [vistos]);
   const seen = useMemo(() => [...vistos].sort((a, b) => a[1] - b[1]).map(([id]) => id), [vistos]);
@@ -156,16 +162,50 @@ export function MapaScreen() {
     if (seen.length > 0) reveal(values, seen.length);
   }, [seen.length, values]);
 
+  /** Ends the celebration of a continent: the globe, which had come closer, shows whole again. */
+  const encerrarAviso = useCallback(() => {
+    vez.current++;
+    setCompleto(null);
+    zoomOut(values);
+  }, [values]);
+
+  /** Shows a continent that was just completed: the globe turns to it and its outline shines. */
+  const comemorar = useCallback(
+    (feito: ContinenteId) => {
+      setCompleto(feito);
+      // Another continent was picked: the pick gives way, so the one that shines is not dimmed.
+      if (continente !== 'todos' && continente !== feito) {
+        setContinente('todos');
+        setDim(values, false);
+      }
+      flyTo(values, { ...SOBERANOS[0]!, ...MIDDLE_OF[feito], raio: 24 });
+      shine(values);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      const estaVez = vez.current;
+      later(() => {
+        if (vez.current === estaVez) encerrarAviso();
+        // A card or a draw came over the map: it is the one moving the globe now.
+        else setCompleto((atual) => (atual === feito ? null : atual));
+      }, CELEBRATION);
+    },
+    [continente, encerrarAviso, later, values],
+  );
+
   const voltarAoMapa = useCallback(() => {
     vez.current++;
     setModo({ tipo: 'mapa' });
     setFocus(values, false);
     // With a continent picked the globe goes back to it: a country elsewhere would leave only
     // dimmed land in view.
-    if (continente === 'todos') zoomOut(values);
-    else turnTo(values, MIDDLE_OF[continente]);
+    if (continente === 'todos') {
+      hold(values);
+      zoomOut(values);
+    } else turnTo(values, MIDDLE_OF[continente]);
     showFocus(values, 'none');
-  }, [continente, values]);
+    const feito = aComemorar.current;
+    aComemorar.current = null;
+    if (feito) comemorar(feito);
+  }, [comemorar, continente, values]);
 
   const abrirPais = useCallback(
     (id: string) => {
@@ -223,61 +263,55 @@ export function MapaScreen() {
     [values],
   );
 
-  /** Shows a continent that was just completed: the globe turns to it and its outline shines. */
-  const comemorar = useCallback(
-    (feito: ContinenteId) => {
-      setCompleto(feito);
-      // Another continent was picked: the pick gives way, so the one that shines is not dimmed.
-      if (continente !== 'todos' && continente !== feito) {
-        setContinente('todos');
-        setDim(values, false);
-      }
-      flyTo(values, { ...SOBERANOS[0]!, ...MIDDLE_OF[feito], raio: 24 });
-      shine(values);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      later(() => setCompleto((atual) => (atual === feito ? null : atual)), CELEBRATION);
-    },
-    [continente, later, values],
-  );
-
-  /** Marks the country in focus. Returns the continent this completed, if any. */
+  /** Marks the country in focus, and keeps the continent this completed, if any, to celebrate. */
   const marcarEmFoco = useCallback(
-    (id: string): ContinenteId | undefined => {
+    (id: string) => {
       const depois = calcularProgresso(PAISES, new Map(vistos).set(id, Date.now()));
       marcar(id);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       pulse(values);
-      return continentesCompletados(progresso, depois)[0];
+      aComemorar.current = continentesCompletados(progresso, depois)[0] ?? aComemorar.current;
     },
     [marcar, progresso, values, vistos],
   );
 
+  /** Goes back to the map after the mark had its moment, unless the screen moved on by then. */
+  const voltarLogo = useCallback(() => {
+    const estaVez = ++vez.current;
+    later(() => {
+      if (vez.current === estaVez) voltarAoMapa();
+    }, AFTER_MARK);
+  }, [later, voltarAoMapa]);
+
   const marcarSorteado = useCallback(
     (id: string) => {
-      const continente = marcarEmFoco(id);
+      // The second touch of a double tap: the country is marked and the map is on its way back.
+      if (vistos.has(id)) return;
+      marcarEmFoco(id);
       showFocus(values, 'none');
-      const estaVez = ++vez.current;
-      later(() => {
-        if (vez.current !== estaVez) return;
-        voltarAoMapa();
-        if (continente) comemorar(continente);
-      }, AFTER_MARK);
+      voltarLogo();
     },
-    [comemorar, later, marcarEmFoco, values, voltarAoMapa],
+    [marcarEmFoco, values, vistos, voltarLogo],
   );
 
   const marcarNoCartao = useCallback(
     (id: string) => {
-      const continente = marcarEmFoco(id);
-      if (!continente) return;
-      const estaVez = ++vez.current;
-      later(() => {
-        if (vez.current !== estaVez) return;
-        voltarAoMapa();
-        comemorar(continente);
-      }, AFTER_MARK);
+      marcarEmFoco(id);
+      if (aComemorar.current) voltarLogo();
     },
-    [comemorar, later, marcarEmFoco, voltarAoMapa],
+    [marcarEmFoco, voltarLogo],
+  );
+
+  const desmarcarNoCartao = useCallback(
+    (id: string) => {
+      // "Desmarcar" shows up under the finger that touched "Marcar": the second touch of a double
+      // tap would undo the mark.
+      const passou = Date.now() - (vistos.get(id) ?? 0);
+      if (passou >= 0 && passou < UNMARK_GUARD) return;
+      aComemorar.current = null;
+      desmarcar(id);
+    },
+    [desmarcar, vistos],
   );
 
   const tocar = useCallback(
@@ -377,7 +411,7 @@ export function MapaScreen() {
         <View style={[styles.list, { top: insets.top + spacing.sm }]}>
           <IconButton
             label="Abrir a lista de países"
-            onPress={() => router.push('/paises')}
+            onPress={() => router.navigate('/paises')}
             filled
             testID="mapa-lista"
           >
@@ -387,7 +421,7 @@ export function MapaScreen() {
         <View style={[styles.draw, { bottom: insets.bottom + spacing.lg }]}>
           <Button
             label="Sortear próximo país"
-            onPress={() => router.push('/sortear')}
+            onPress={() => router.navigate('/sortear')}
             icon={(color) => <Shuffle size={22} color={color} />}
             testID="mapa-sortear"
           />
@@ -425,7 +459,11 @@ export function MapaScreen() {
           {modo.tipo === 'sorteado' ? (
             <Pressable
               role="button"
-              onPress={() => router.push({ pathname: '/sortear', params: { filtro: modo.filtro } })}
+              onPress={() =>
+                router.navigate({ pathname: '/sortear', params: { filtro: modo.filtro } })
+              }
+              // It looks 44 high and takes touches on 48.
+              hitSlop={(MIN_TOUCH - PILL_HEIGHT) / 2}
               style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
               testID="mapa-trocar"
             >
@@ -457,7 +495,7 @@ export function MapaScreen() {
           pais={pais}
           vistoEm={vistos.get(pais.id)}
           onMarcar={() => marcarNoCartao(pais.id)}
-          onDesmarcar={() => desmarcar(pais.id)}
+          onDesmarcar={() => desmarcarNoCartao(pais.id)}
           onFechar={voltarAoMapa}
         />
       ) : null}
@@ -479,7 +517,7 @@ export function MapaScreen() {
           <Pressable
             role="button"
             accessibilityLabel="Fechar o aviso"
-            onPress={() => setCompleto(null)}
+            onPress={encerrarAviso}
             style={styles.bannerBody}
             testID="mapa-completo"
           >
@@ -517,9 +555,9 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   pill: {
-    height: 44,
+    height: PILL_HEIGHT,
     paddingHorizontal: spacing.lg,
-    borderRadius: 22,
+    borderRadius: PILL_HEIGHT / 2,
     backgroundColor: colors.surface,
     borderWidth: 1,
     borderColor: colors.line,

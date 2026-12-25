@@ -15,6 +15,7 @@ const layout = (width: number, height: number) => ({
 
 describe('MapaScreen', () => {
   beforeEach(() => jest.clearAllMocks());
+  afterEach(() => jest.restoreAllMocks());
 
   it('shows the app name, the list button and the draw button, and no numbers', async () => {
     const db = createTestDb();
@@ -45,10 +46,12 @@ describe('MapaScreen', () => {
     await renderWithProviders(<MapaScreen />);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Sortear próximo país' }));
-    expect(router.push).toHaveBeenCalledWith('/sortear');
+    expect(router.navigate).toHaveBeenCalledWith('/sortear');
 
     await fireEvent.press(screen.getByTestId('mapa-lista'));
-    expect(router.push).toHaveBeenLastCalledWith('/paises');
+    // `navigate`, not `push`: the second touch of a double tap must not open a second list.
+    expect(router.navigate).toHaveBeenLastCalledWith('/paises');
+    expect(router.push).not.toHaveBeenCalled();
   });
 
   it("picks a continent from the globe button's menu and marks the button", async () => {
@@ -115,6 +118,11 @@ describe('MapaScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Marcar como visto' }));
     expect(screen.getByText(/^Visto em \d+ de .+ de \d{4}$/)).toBeOnTheScreen();
 
+    // The second touch of a double tap lands on the button that took its place: it is ignored.
+    await fireEvent.press(screen.getByRole('button', { name: 'Desmarcar como visto' }));
+    expect(screen.getByText(/Visto em/)).toBeOnTheScreen();
+
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 1100);
     await fireEvent.press(screen.getByRole('button', { name: 'Desmarcar como visto' }));
     expect(screen.queryByText(/Visto em/)).toBeNull();
 

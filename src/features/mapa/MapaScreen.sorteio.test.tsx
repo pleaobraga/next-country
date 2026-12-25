@@ -5,7 +5,7 @@ import { SOBERANOS } from '@/data/paises';
 import { listarVistos, marcarVisto } from '@/db/repositories/paisesVistos';
 import { createTestDb } from '@/db/testing/createTestDb';
 import type { ContinenteId, Pais } from '@/domain/paises';
-import { spinTo } from '@/features/globo/motion';
+import { hold, spinTo, zoomOut } from '@/features/globo/motion';
 import { mockAndroidBack } from '@/testing/androidBack';
 import { renderWithProviders } from '@/testing/renderWithProviders';
 import { router } from '@/testing/router';
@@ -18,6 +18,8 @@ jest.mock('expo-router', () => jest.requireActual('@/testing/router').mockExpoRo
 jest.mock('@/features/globo/motion', () => ({
   ...jest.requireActual<typeof import('@/features/globo/motion')>('@/features/globo/motion'),
   spinTo: jest.fn(),
+  hold: jest.fn(),
+  zoomOut: jest.fn(),
 }));
 
 const spin = jest.mocked(spinTo);
@@ -126,7 +128,7 @@ describe('MapaScreen: the draw', () => {
 
     await fireEvent.press(screen.getByText('Trocar continente'));
 
-    expect(router.push).toHaveBeenCalledWith({
+    expect(router.navigate).toHaveBeenCalledWith({
       pathname: '/sortear',
       params: { filtro: 'europa' },
     });
@@ -160,6 +162,8 @@ describe('MapaScreen: the draw', () => {
 
     expect(screen.queryByTestId('resultado-sheet')).toBeNull();
     expect(Haptics.impactAsync).not.toHaveBeenCalled();
+    // The globe stops too, instead of going on to a country nobody will see.
+    expect(hold).toHaveBeenCalledTimes(1);
   });
 
   it('ignores the first spin when a second draw was asked for', async () => {
@@ -205,6 +209,83 @@ describe('MapaScreen: a continent completed', () => {
     expect(screen.queryByTestId('mapa-completo')).toBeNull();
   });
 
+  it('celebrates all the same when the button is touched twice', async () => {
+    const { pedir, db } = await renderWithProviders(<MapaScreen />, {
+      db: quaseCompleto('oceania', 'NZL'),
+    });
+    await act(async () => pedir({ tipo: 'sorteio', filtro: 'oceania' }));
+    await stopSpin();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Marcar como visto' }));
+    await wait(120);
+    await fireEvent.press(screen.getByRole('button', { name: 'Marcar como visto' }));
+    await wait(800);
+
+    expect(screen.getByText('CONTINENTE COMPLETO')).toBeOnTheScreen();
+    expect(listarVistos(db).has('NZL')).toBe(true);
+  });
+
+  it('celebrates at once when the result is closed right after the mark', async () => {
+    const { pedir } = await renderWithProviders(<MapaScreen />, {
+      db: quaseCompleto('oceania', 'NZL'),
+    });
+    await act(async () => pedir({ tipo: 'sorteio', filtro: 'oceania' }));
+    await stopSpin();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Marcar como visto' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Fechar e voltar ao globo' }));
+
+    expect(screen.getByText('CONTINENTE COMPLETO')).toBeOnTheScreen();
+  });
+
+  it('shows the whole globe again when the notice leaves', async () => {
+    const { pedir } = await renderWithProviders(<MapaScreen />, {
+      db: quaseCompleto('america-sul', 'URY'),
+    });
+    await act(async () => pedir({ tipo: 'pais', id: 'URY' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Marcar como visto' }));
+    await wait(800);
+    jest.mocked(zoomOut).mockClear();
+
+    await wait(5000);
+    expect(zoomOut).not.toHaveBeenCalled();
+    await wait(400);
+
+    expect(screen.queryByTestId('mapa-completo')).toBeNull();
+    expect(zoomOut).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the globe alone when a card is open by the time the notice ends', async () => {
+    const { pedir } = await renderWithProviders(<MapaScreen />, {
+      db: quaseCompleto('america-sul', 'URY'),
+    });
+    await act(async () => pedir({ tipo: 'pais', id: 'URY' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Marcar como visto' }));
+    await wait(800);
+    await act(async () => pedir({ tipo: 'pais', id: 'JPN' }));
+    jest.mocked(zoomOut).mockClear();
+
+    await wait(6000);
+
+    expect(zoomOut).not.toHaveBeenCalled();
+    expect(screen.getByTestId('pais-sheet')).toBeOnTheScreen();
+  });
+
+  it('does not undo the mark, nor celebrate for nothing, on a double tap in the card', async () => {
+    const { pedir, db } = await renderWithProviders(<MapaScreen />, {
+      db: quaseCompleto('america-sul', 'URY'),
+    });
+    await act(async () => pedir({ tipo: 'pais', id: 'URY' }));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Marcar como visto' }));
+    await wait(120);
+    await fireEvent.press(screen.getByRole('button', { name: 'Desmarcar como visto' }));
+    await wait(800);
+
+    expect(listarVistos(db).has('URY')).toBe(true);
+    expect(screen.getByText('CONTINENTE COMPLETO')).toBeOnTheScreen();
+  });
+
   it('celebrates from the card too, closing it first', async () => {
     const { pedir } = await renderWithProviders(<MapaScreen />, {
       db: quaseCompleto('america-sul', 'URY'),
@@ -240,6 +321,7 @@ describe('MapaScreen: a continent completed', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Fechar o aviso' }));
 
+    expect(zoomOut).toHaveBeenCalled();
     expect(screen.queryByTestId('mapa-completo')).toBeNull();
   });
 
