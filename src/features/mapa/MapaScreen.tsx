@@ -17,7 +17,7 @@ import { PAISES, SOBERANOS, paisPorId } from '@/data/paises';
 import { getPlaces, getWorlds } from '@/data/world';
 import { CONTINENTES, TODOS, nomeDoContinente } from '@/domain/paises';
 import type { ContinenteId, Filtro, Pais } from '@/domain/paises';
-import { descreverMarcacao } from '@/domain/formatos';
+import { descreverDispensa, descreverMarcacao } from '@/domain/formatos';
 import { calcularProgresso, continentesCompletados, type Progresso } from '@/domain/progresso';
 import { sortearPais } from '@/domain/sorteio';
 import { Globe, useGlobeValues, type Rect } from '@/features/globo/Globe';
@@ -100,7 +100,7 @@ export function MapaScreen() {
   const worlds = useMemo(() => getWorlds(), []);
   const places = useMemo(() => getPlaces(), []);
   const { vistos, mudarData } = useVistos();
-  const { marcar, desmarcar, desfazer, aviso } = useMarcacao();
+  const { marcar, desmarcar, dispensar, desfazer, aviso } = useMarcacao();
   const { proximo, guardarProximo, ultimoContinente } = useSorteio();
   const { assinar } = usePedidos();
   const paisProximo = proximo !== null && !vistos.has(proximo) ? paisPorId(proximo) : undefined;
@@ -353,11 +353,13 @@ export function MapaScreen() {
   );
 
   const desfazerMarcacao = useCallback(() => {
-    // The continent the mark completed is not complete any more.
-    aComemorar.current = null;
-    if (completo) encerrarAviso();
+    if (!aviso?.dispensado) {
+      // The continent the mark completed is not complete any more.
+      aComemorar.current = null;
+      if (completo) encerrarAviso();
+    }
     desfazer();
-  }, [completo, desfazer, encerrarAviso]);
+  }, [aviso, completo, desfazer, encerrarAviso]);
 
   const tocar = useCallback(
     (id: string | null) => {
@@ -431,8 +433,12 @@ export function MapaScreen() {
   const avisoNaTela =
     aviso && paisDoAviso ? (
       <Aviso
-        key={`${aviso.id}-${aviso.visto}`}
-        texto={descreverMarcacao(paisDoAviso.nome, aviso.visto)}
+        key={`${aviso.id}-${aviso.dispensado ? 'dispensado' : aviso.visto}`}
+        texto={
+          aviso.dispensado
+            ? descreverDispensa(paisDoAviso.nome)
+            : descreverMarcacao(paisDoAviso.nome, aviso.visto)
+        }
         onDesfazer={desfazerMarcacao}
       />
     ) : null;
@@ -502,9 +508,11 @@ export function MapaScreen() {
           {vistos.size === 0 && !paisProximo && !avisoNaTela ? <DicaInicial /> : null}
           {paisProximo ? (
             <ProximoPais
+              key={paisProximo.id}
               pais={paisProximo}
               onAbrir={() => abrirProximo(paisProximo)}
               onMarcar={() => marcarAqui(paisProximo.id)}
+              onTirar={() => dispensar(paisProximo.id)}
             />
           ) : null}
           <Button

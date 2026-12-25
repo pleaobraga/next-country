@@ -42,3 +42,15 @@ option A for the next country (item 1) and for the colour of the land (item 7).
 ## Not included
 
 The populations themselves stay the ones of Natural Earth.
+
+## Added after the first use on the phone (2026-12-25)
+
+The user missed a way to have the globe alone while a next country waits. Validated on the page
+"Tirar o próximo país" of the same board, option A:
+
+- The strip follows a finger that drags it sideways and leaves past 90 dp, or when thrown; a shorter
+  drag brings it back. An X on the strip does the same, for who does not find the gesture.
+- The country is not marked: it loses the white, goes back to the draw and can come out again. The
+  notice says "Madagascar voltou para o sorteio", with "Desfazer".
+- The strip's buttons wait half a second when it comes up: it takes the place of "Desfazer", and the
+  second touch of a double tap would put it aside again.

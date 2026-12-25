@@ -129,4 +129,30 @@ describe('useMarcacao', () => {
 
     expect(result.current.aviso).toBeNull();
   });
+
+  it('puts the next country aside, unseen, and brings it back', async () => {
+    const { db, result } = await abrir();
+    await act(async () => result.current.sorteio.guardarProximo('MDG'));
+    await act(async () => result.current.dispensar('JPN'));
+    expect(result.current.sorteio.proximo).toBe('MDG');
+
+    await act(async () => result.current.dispensar('MDG'));
+    expect(result.current.sorteio.proximo).toBeNull();
+    expect(listarVistos(db).size).toBe(0);
+    expect(result.current.aviso).toMatchObject({ id: 'MDG', visto: false, dispensado: true });
+
+    await act(async () => result.current.desfazer());
+    expect(result.current.sorteio.proximo).toBe('MDG');
+    expect(result.current.aviso).toBeNull();
+  });
+
+  it('does not offer to bring it back once another country was drawn', async () => {
+    const { result } = await abrir();
+    await act(async () => result.current.sorteio.guardarProximo('MDG'));
+    await act(async () => result.current.dispensar('MDG'));
+
+    await act(async () => result.current.sorteio.guardarProximo('PER'));
+
+    expect(result.current.aviso).toBeNull();
+  });
 });

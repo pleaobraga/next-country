@@ -4,6 +4,7 @@ import { getWorlds } from '@/data/world';
 import { buscarPaises, normalizar, notaDaBusca, ordenarVistos } from './busca';
 import {
   contarPaises,
+  descreverDispensa,
   descreverMarcacao,
   formatarDataCurta,
   formatarDataLonga,
@@ -263,6 +264,8 @@ describe('formats', () => {
     expect(descreverMarcacao('Filipinas', true)).toBe('Filipinas entraram nos vistos');
     expect(descreverMarcacao('Estados Unidos', false)).toBe('Estados Unidos saíram dos vistos');
     expect(descreverMarcacao('Ilha de Man', true)).toBe('Ilha de Man entrou nos vistos');
+    expect(descreverDispensa('Japão')).toBe('Japão voltou para o sorteio');
+    expect(descreverDispensa('Maldivas')).toBe('Maldivas voltaram para o sorteio');
   });
 
   it('joins languages and counts countries', () => {

@@ -1,4 +1,6 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 
 import { SOBERANOS } from '@/data/paises';
 import { listarVistos, marcarVisto } from '@/db/repositories/paisesVistos';
@@ -27,6 +29,26 @@ const comProximo = (id: string) => {
   const db = createTestDb();
   guardarPreferencia(db, 'proximo', id);
   return db;
+};
+
+/** Opens the first screen with `id` as the next country, once its strip takes touches. */
+const abrirCom = async (id: string, db = comProximo(id)) => {
+  const view = await renderWithProviders(<MapaScreen />, { db });
+  await wait(600);
+  return view;
+};
+
+/** Drags the strip sideways and lets it go, slowly unless told otherwise. */
+const arrastar = async (translationX: number, velocityX = 0) => {
+  await act(async () =>
+    fireGestureHandler(getByGestureTestId('proximo-arrasto'), [
+      { state: State.BEGAN, translationX: 0 },
+      { state: State.ACTIVE, translationX: translationX / 2 },
+      { state: State.ACTIVE, translationX },
+      { state: State.END, translationX, velocityX },
+    ]),
+  );
+  await wait(400);
 };
 
 describe('MapaScreen: the next country', () => {
@@ -72,7 +94,7 @@ describe('MapaScreen: the next country', () => {
   it('opens its result from the strip, and the second touch does not mark it', async () => {
     const db = comProximo('MDG');
     guardarPreferencia(db, 'continente', 'africa');
-    await renderWithProviders(<MapaScreen />, { db });
+    await abrirCom('MDG', db);
 
     await fireEvent.press(
       screen.getByRole('button', { name: 'Abrir Madagascar, seu próximo país' }),
@@ -98,7 +120,7 @@ describe('MapaScreen: the next country', () => {
   });
 
   it('marks it from the strip, says so and takes it back', async () => {
-    const { db } = await renderWithProviders(<MapaScreen />, { db: comProximo('MDG') });
+    const { db } = await abrirCom('MDG');
 
     await fireEvent.press(screen.getByRole('button', { name: 'Marcar Madagascar como visto' }));
 
@@ -116,6 +138,72 @@ describe('MapaScreen: the next country', () => {
     expect(listarVistos(db).has('MDG')).toBe(false);
     expect(screen.getByTestId('proximo-nome')).toHaveTextContent('MADAGASCAR');
     expect(screen.queryByTestId('aviso')).toBeNull();
+  });
+
+  it.each([
+    ['left', -170],
+    ['right', 170],
+  ])('is put aside, unseen, when dragged to the %s', async (_, distance) => {
+    const { db } = await abrirCom('MDG');
+
+    await arrastar(distance);
+
+    expect(screen.queryByTestId('proximo-pais')).toBeNull();
+    expect(screen.getByText('Madagascar voltou para o sorteio')).toBeOnTheScreen();
+    expect(lerPreferencia(db, 'proximo')).toBeNull();
+    expect(listarVistos(db).size).toBe(0);
+    expect(screen.getByRole('button', { name: 'Sortear próximo país' })).toBeOnTheScreen();
+  });
+
+  it('goes back to its place after a short drag, and leaves after a quick one', async () => {
+    const { db } = await abrirCom('MDG');
+
+    await arrastar(60);
+    expect(screen.getByTestId('proximo-pais')).toBeOnTheScreen();
+    expect(lerPreferencia(db, 'proximo')).toBe('MDG');
+    // Thrown one way after being dragged the other: the finger changed its mind.
+    await arrastar(60, -1500);
+    expect(screen.getByTestId('proximo-pais')).toBeOnTheScreen();
+
+    await arrastar(60, 1500);
+    expect(screen.queryByTestId('proximo-pais')).toBeNull();
+  });
+
+  it('is put aside from the X, and comes back with the undo', async () => {
+    const { db } = await abrirCom('MDG');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Tirar Madagascar do próximo país' }));
+    await wait(400);
+    expect(screen.queryByTestId('proximo-pais')).toBeNull();
+    expect(lerPreferencia(db, 'proximo')).toBeNull();
+
+    await wait(600);
+    await fireEvent.press(screen.getByRole('button', { name: 'Desfazer' }));
+    expect(screen.getByTestId('proximo-nome')).toHaveTextContent('MADAGASCAR');
+    expect(lerPreferencia(db, 'proximo')).toBe('MDG');
+    expect(screen.queryByTestId('aviso')).toBeNull();
+
+    // The second touch of a double tap on "Desfazer" lands on the strip's buttons.
+    await fireEvent.press(screen.getByTestId('proximo-tirar'));
+    await fireEvent.press(screen.getByTestId('proximo-marcar'));
+    await wait(400);
+    expect(screen.getByTestId('proximo-pais')).toBeOnTheScreen();
+    expect(listarVistos(db).size).toBe(0);
+  });
+
+  it('stays away when the app opens again, and can be drawn again', async () => {
+    const db = comProximo('NZL');
+    SOBERANOS.filter((pais) => pais.continente === 'oceania' && pais.id !== 'NZL').forEach((pais) =>
+      marcarVisto(db, pais.id, 1000),
+    );
+    const view = await abrirCom('NZL', db);
+    await arrastar(-170);
+    await view.unmount();
+
+    const { pedir } = await renderWithProviders(<MapaScreen />, { db });
+    expect(screen.queryByTestId('proximo-pais')).toBeNull();
+    await act(async () => pedir({ tipo: 'sorteio', filtro: 'oceania' }));
+    expect(drawn().id).toBe('NZL');
   });
 
   it('draws a country other than the one waiting', async () => {
@@ -177,7 +265,7 @@ describe('MapaScreen: the next country', () => {
     SOBERANOS.filter((pais) => pais.continente === 'america-sul' && pais.id !== 'URY').forEach(
       (pais) => marcarVisto(db, pais.id, 1000),
     );
-    await renderWithProviders(<MapaScreen />, { db });
+    await abrirCom('URY', db);
 
     await fireEvent.press(screen.getByRole('button', { name: 'Marcar Uruguai como visto' }));
     await wait(800);

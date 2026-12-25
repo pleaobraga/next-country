@@ -43,7 +43,8 @@ the phone. The interface is in Brazilian Portuguese; code, comments and commit m
   (`focus`) for a country's card and for the draw; `focusT` goes from 0 to 1 between the two.
 - There are no tabs: `app/` is a stack of the globe, the list (`paises`) and the continent
   picker (`sortear`). Nothing permanent goes on the first screen besides the app name, its buttons and
-  the strip of the next country (`ProximoPais`), which leaves once that country is seen.
+  the strip of the next country (`ProximoPais`), which leaves once that country is seen or put aside
+  (dragged to a side, or its X).
 - The next country is white on the globe (`nextId`), apart from the country in focus (`focusId`).
 
 ## Double taps
@@ -51,7 +52,7 @@ the phone. The interface is in Brazilian Portuguese; code, comments and commit m
 A second touch lands on whatever took the place of what the first one touched. So screens open
 with `router.navigate` (`push` would open two), the buttons that lie under that finger wait for the
 screen to slide in (`useOpening`), and so does the "Desfazer" of a notice. Every mark and unmark goes
-through `useMarcacao`, which offers the undo and ignores a second change of the same country for a
+through `useMarcacao`, as does putting the next country aside. It offers the undo and ignores a second change of the same country for a
 second: re-marking would lose the date it had.
 
 ## Text

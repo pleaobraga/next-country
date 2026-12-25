@@ -7,7 +7,8 @@ already watched videos about, on a globe, and draws the next one to watch.
   a country to open its card and mark it as seen. Seen countries are amber.
 - **Sortear próximo país** asks for a continent (or all of them, starting from the last one picked),
   spins the globe and stops on a country not seen yet. That country stays on the first screen, in a
-  strip over the button and in white on the globe, until it is marked or another one is drawn.
+  strip over the button and in white on the globe, until it is marked, another one is drawn, or the
+  strip is dragged to a side or closed with its X: then it goes back to the draw, unseen.
 - Marking takes one touch, on the globe's card, on the strip or on the circle of a row in the list,
   and can be undone for a few seconds. The card's date opens a calendar, for a country seen before.
 - The list button opens the countries: a search (by name, by other names as "Holanda", or by

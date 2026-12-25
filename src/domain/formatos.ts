@@ -81,6 +81,11 @@ export function descreverMarcacao(nome: string, visto: boolean): string {
   return `${nome} ${plural ? 'saíram' : 'saiu'} dos vistos`;
 }
 
+/** What the notice says when the next country is put aside: "Japão voltou para o sorteio". */
+export function descreverDispensa(nome: string): string {
+  return `${nome} ${PLURAL.test(nome) ? 'voltaram' : 'voltou'} para o sorteio`;
+}
+
 /** "1 país", "23 países". */
 export function contarPaises(quantos: number): string {
   return quantos === 1 ? '1 país' : `${quantos} países`;

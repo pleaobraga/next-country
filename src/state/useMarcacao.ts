@@ -3,7 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSorteio } from './SorteioProvider';
 import { useVistos } from './VistosProvider';
 
-/** The last mark or unmark made on a screen: what its notice says, and what the undo needs. */
+/**
+ * The last thing done to a country on a screen (a mark, an unmark, or putting the next country
+ * aside): what its notice says, and what the undo needs.
+ */
 export type Marcacao = {
   id: string;
   /** Whether it left the country marked. */
@@ -12,6 +15,8 @@ export type Marcacao = {
   antes: number | undefined;
   /** The country was the next one to watch, before a mark. */
   eraProximo: boolean;
+  /** It was the next one to watch and was put aside, unseen. */
+  dispensado: boolean;
 };
 
 /** How long the undo is offered, in ms. */
@@ -20,7 +25,7 @@ const NOTICE = 6000;
 const GUARD = 1000;
 
 /**
- * Marks and unmarks countries for one screen, with an undo. The button that undoes a mark takes the
+ * Marks and unmarks countries for one screen, and puts the next one aside, with an undo. The button that undoes a mark takes the
  * place of the one that made it, so the second touch of a double tap would revert the first: the
  * same country ignores a second change for a moment. `marcar` and `desmarcar` tell whether they
  * changed something.
@@ -50,7 +55,7 @@ export function useMarcacao() {
       const eraProximo = proximo === id;
       marcarVisto(id);
       if (eraProximo) guardarProximo(null);
-      setUltima({ id, visto: true, antes: undefined, eraProximo });
+      setUltima({ id, visto: true, antes: undefined, eraProximo, dispensado: false });
       return true;
     },
     [guardarProximo, marcarVisto, proximo, repetido, vistos],
@@ -62,16 +67,30 @@ export function useMarcacao() {
       if (antes === undefined || repetido(id)) return false;
       mudou.current = { id, em: Date.now() };
       desmarcarVisto(id);
-      setUltima({ id, visto: false, antes, eraProximo: false });
+      setUltima({ id, visto: false, antes, eraProximo: false, dispensado: false });
       return true;
     },
     [desmarcarVisto, repetido, vistos],
+  );
+
+  /** Forgets the next country without marking it: it goes back to the draw. */
+  const dispensar = useCallback(
+    (id: string) => {
+      if (proximo !== id) return;
+      guardarProximo(null);
+      setUltima({ id, visto: false, antes: undefined, eraProximo: true, dispensado: true });
+    },
+    [guardarProximo, proximo],
   );
 
   const desfazer = useCallback(() => {
     if (ultima === null) return;
     setUltima(null);
     mudou.current = null;
+    if (ultima.dispensado) {
+      guardarProximo(ultima.id);
+      return;
+    }
     if (!ultima.visto) {
       marcarVisto(ultima.id, ultima.antes);
       return;
@@ -80,7 +99,10 @@ export function useMarcacao() {
     if (ultima.eraProximo && proximo === null) guardarProximo(ultima.id);
   }, [desmarcarVisto, guardarProximo, marcarVisto, proximo, ultima]);
 
-  // Changed on another screen since: there is nothing left to undo here.
-  const aviso = ultima !== null && vistos.has(ultima.id) === ultima.visto ? ultima : null;
-  return { marcar, desmarcar, desfazer, aviso };
+  // Changed on another screen, or another country drawn since: there is nothing left to undo here.
+  const vale =
+    ultima !== null &&
+    vistos.has(ultima.id) === ultima.visto &&
+    !(ultima.dispensado && proximo !== null);
+  return { marcar, desmarcar, dispensar, desfazer, aviso: vale ? ultima : null };
 }
