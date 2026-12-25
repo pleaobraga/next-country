@@ -1,7 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Shuffle, X } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { SOBERANOS } from '@/data/paises';
@@ -13,8 +13,14 @@ import { colors, fontFamilies, radius, spacing } from '@/theme/tokens';
 import { AppText } from '@/ui/AppText';
 import { Button } from '@/ui/Button';
 import { IconButton } from '@/ui/IconButton';
+import { useOpening } from '@/ui/useOpening';
 
 const OPCOES = [TODOS, ...CONTINENTES] as { id: Filtro; nome: string; sortear: string }[];
+
+/** With text larger than this a continent's name may take more than one line. */
+const ONE_LINE_UP_TO = 1.15;
+/** The room of the longest word ("continentes"): without it, the count goes under the name. */
+const NAME_WIDTH = 90;
 
 /** Where the next country comes from: every continent, or one of them. */
 export function SortearScreen() {
@@ -23,6 +29,9 @@ export function SortearScreen() {
   const params = useLocalSearchParams<{ filtro?: string }>();
   const { vistos } = useVistos();
   const { pedir } = usePedidos();
+  const abrindo = useOpening();
+  const { fontScale } = useWindowDimensions();
+  const umaLinha = fontScale <= ONE_LINE_UP_TO;
 
   const faltam = useMemo(
     () =>
@@ -37,6 +46,8 @@ export function SortearScreen() {
   const acabou = faltam.get('todos') === 0;
 
   const sortear = () => {
+    // A double tap on the first screen's button would draw before a continent could be picked.
+    if (abrindo()) return;
     pedir({ tipo: 'sorteio', filtro: escolhido });
     router.back();
   };
@@ -86,12 +97,19 @@ export function SortearScreen() {
               <View style={[styles.radio, on && styles.radioOn]}>
                 {on ? <View style={styles.dot} /> : null}
               </View>
-              <AppText variant="body" numberOfLines={1} adjustsFontSizeToFit style={styles.name}>
-                {item.nome}
-              </AppText>
-              <AppText variant="body" color={colors.textMuted} style={styles.left}>
-                {restam === 0 ? 'completo' : restam === 1 ? 'falta 1' : `faltam ${restam}`}
-              </AppText>
+              <View style={styles.texts}>
+                <AppText
+                  variant="body"
+                  numberOfLines={umaLinha ? 1 : undefined}
+                  adjustsFontSizeToFit={umaLinha}
+                  style={[styles.name, { minWidth: NAME_WIDTH * fontScale }]}
+                >
+                  {item.nome}
+                </AppText>
+                <AppText variant="body" color={colors.textMuted} style={styles.left}>
+                  {restam === 0 ? 'completo' : restam === 1 ? 'falta 1' : `faltam ${restam}`}
+                </AppText>
+              </View>
             </Pressable>
           );
         })}
@@ -122,7 +140,8 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   options: { paddingHorizontal: spacing.xl, gap: 6 },
   option: {
-    height: 52,
+    minHeight: 52,
+    paddingVertical: 6,
     paddingHorizontal: spacing.lg,
     borderRadius: radius.lg,
     borderWidth: 2,
@@ -145,6 +164,13 @@ const styles = StyleSheet.create({
   },
   radioOn: { borderColor: colors.accent },
   dot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
+  texts: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: spacing.md,
+  },
   name: { flex: 1, fontFamily: fontFamilies.semiBold, fontSize: 16 },
   left: { fontSize: 14, fontVariant: ['tabular-nums'] },
   foot: { paddingHorizontal: spacing.xl, paddingTop: spacing.md, paddingBottom: spacing.lg },

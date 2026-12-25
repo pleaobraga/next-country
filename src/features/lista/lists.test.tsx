@@ -1,7 +1,9 @@
-import { fireEvent, screen } from '@testing-library/react-native';
+import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { Dimensions, FlatList } from 'react-native';
 
 import { marcarVisto } from '@/db/repositories/paisesVistos';
 import { createTestDb } from '@/db/testing/createTestDb';
+import type { Db } from '@/db/types';
 import { renderWithProviders } from '@/testing/renderWithProviders';
 import { router } from '@/testing/router';
 
@@ -15,6 +17,14 @@ const seeded = () => {
   marcarVisto(db, 'JPN', new Date(2026, 10, 3).getTime());
   return db;
 };
+
+/** Opens the list and lets it finish coming in: until then its menus do not open. */
+const abrirLista = async (db?: Db) => {
+  await renderWithProviders(<PaisesScreen />, { db });
+  const now = Date.now.bind(Date);
+  jest.spyOn(Date, 'now').mockImplementation(() => now() + 600);
+};
+afterEach(() => jest.restoreAllMocks());
 
 const onlySeen = async () => {
   await fireEvent.press(screen.getByTestId('lista-mostrar'));
@@ -30,7 +40,7 @@ describe('PaisesScreen with every country', () => {
   beforeEach(() => jest.clearAllMocks());
 
   it('lists the 195 countries in alphabetical order, with the seen ones checked', async () => {
-    await renderWithProviders(<PaisesScreen />, { db: seeded() });
+    await abrirLista(seeded());
 
     expect(screen.getByTestId('paises-conta')).toHaveTextContent('195 PAÍSES · ORDEM ALFABÉTICA');
     expect(screen.getByText('Afeganistão')).toBeOnTheScreen();
@@ -40,7 +50,7 @@ describe('PaisesScreen with every country', () => {
   });
 
   it('searches without minding accents and finds territories by name', async () => {
-    await renderWithProviders(<PaisesScreen />, { db: seeded() });
+    await abrirLista(seeded());
 
     await fireEvent.changeText(screen.getByTestId('paises-busca'), 'japao');
     expect(screen.getByTestId('paises-conta')).toHaveTextContent('1 RESULTADO');
@@ -54,7 +64,7 @@ describe('PaisesScreen with every country', () => {
   });
 
   it('filters by continent from its menu', async () => {
-    await renderWithProviders(<PaisesScreen />);
+    await abrirLista();
     expect(screen.queryByTestId('menu-continente-oceania')).toBeNull();
 
     await pickContinent('oceania');
@@ -65,8 +75,34 @@ describe('PaisesScreen with every country', () => {
     expect(screen.queryByTestId('menu-continente-oceania')).toBeNull();
   });
 
-  it('shows one menu at a time and closes it when touched outside', async () => {
+  it('does not open a menu with the second touch of the double tap that opened the list', async () => {
     await renderWithProviders(<PaisesScreen />);
+
+    await fireEvent.press(screen.getByTestId('lista-continente'));
+
+    expect(screen.queryByTestId('menu-continente-todos')).toBeNull();
+  });
+
+  it('starts from the top with every search and every filter', async () => {
+    const scroll = jest.spyOn(FlatList.prototype, 'scrollToOffset');
+    await abrirLista(seeded());
+    const toTop = { offset: 0, animated: false };
+
+    scroll.mockClear();
+    await pickContinent('africa');
+    expect(scroll).toHaveBeenLastCalledWith(toTop);
+
+    scroll.mockClear();
+    await onlySeen();
+    expect(scroll).toHaveBeenLastCalledWith(toTop);
+
+    scroll.mockClear();
+    await fireEvent.changeText(screen.getByTestId('paises-busca'), 'bra');
+    expect(scroll).toHaveBeenLastCalledWith(toTop);
+  });
+
+  it('shows one menu at a time and closes it when touched outside', async () => {
+    await abrirLista();
 
     await fireEvent.press(screen.getByTestId('lista-mostrar'));
     expect(screen.getByTestId('menu-mostrar-todos')).toBeOnTheScreen();
@@ -80,7 +116,7 @@ describe('PaisesScreen with every country', () => {
   });
 
   it('takes the country touched to the map', async () => {
-    await renderWithProviders(<PaisesScreen />);
+    await abrirLista();
 
     await fireEvent.press(screen.getByText('Albânia'));
 
@@ -88,7 +124,7 @@ describe('PaisesScreen with every country', () => {
   });
 
   it('goes back from the arrow', async () => {
-    await renderWithProviders(<PaisesScreen />);
+    await abrirLista();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Voltar ao globo' }));
 
@@ -103,7 +139,7 @@ describe('PaisesScreen with only the seen countries', () => {
     const db = seeded();
     // Greenland is marked, but is not one of the 195.
     marcarVisto(db, 'GRL', new Date(2026, 5, 1).getTime());
-    await renderWithProviders(<PaisesScreen />, { db });
+    await abrirLista(db);
 
     await onlySeen();
 
@@ -118,14 +154,17 @@ describe('PaisesScreen with only the seen countries', () => {
     const rows = screen.getAllByRole('button', { name: /visto em/ });
     expect(rows.map((row) => row.props.accessibilityLabel)).toEqual([
       expect.stringMatching(/^Japão, visto em 3 nov/),
-      expect.stringMatching(/^Groenlândia, visto em 1 jun/),
+      // It is in the list but not in the count, and says why.
+      expect.stringMatching(/^Groenlândia, território, visto em 1 jun/),
       expect.stringMatching(/^Brasil, visto em 10 jan/),
     ]);
+    expect(within(screen.getByTestId('pais-GRL')).getByText('território')).toBeOnTheScreen();
+    expect(within(screen.getByTestId('pais-JPN')).queryByText('território')).toBeNull();
     expect(screen.queryByText('Afeganistão')).toBeNull();
   });
 
   it('explains what to do while nothing is marked', async () => {
-    await renderWithProviders(<PaisesScreen />);
+    await abrirLista();
 
     await onlySeen();
 
@@ -135,7 +174,7 @@ describe('PaisesScreen with only the seen countries', () => {
   });
 
   it('hides the progress while searching among the seen', async () => {
-    await renderWithProviders(<PaisesScreen />, { db: seeded() });
+    await abrirLista(seeded());
     await onlySeen();
 
     await fireEvent.changeText(screen.getByTestId('paises-busca'), 'bra');
@@ -150,7 +189,7 @@ describe('PaisesScreen with only the seen countries', () => {
   });
 
   it('filters the seen by continent', async () => {
-    await renderWithProviders(<PaisesScreen />, { db: seeded() });
+    await abrirLista(seeded());
     await onlySeen();
 
     await pickContinent('asia');
@@ -159,5 +198,29 @@ describe('PaisesScreen with only the seen countries', () => {
 
     await pickContinent('africa');
     expect(screen.getByText('Nenhum país visto neste continente.')).toBeOnTheScreen();
+  });
+});
+
+describe("PaisesScreen with Android's text sizes", () => {
+  const { window, screen: display } = {
+    window: Dimensions.get('window'),
+    screen: Dimensions.get('screen'),
+  };
+  const setFontScale = (fontScale: number) =>
+    act(async () => Dimensions.set({ window: { ...window, fontScale }, screen: display }));
+  afterEach(() => setFontScale(window.fontScale));
+
+  it.each([1, 1.3, 2])('gives the counts all the room they need at %s times', async (scale) => {
+    await setFontScale(scale);
+    await abrirLista(seeded());
+    await onlySeen();
+
+    const count = screen.getAllByText('0 de 54')[0]!;
+    // On one line the counts have a width, so the bars line up; larger, they take what they need.
+    if (scale === 1) expect(count).toHaveStyle({ width: 52 });
+    else expect(count).not.toHaveStyle({ width: 52 });
+    expect(screen.getByTestId('pais-JPN')).toHaveStyle({
+      height: scale === 1 ? 54 : scale === 2 ? 90 : 61,
+    });
   });
 });

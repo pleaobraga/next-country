@@ -6,24 +6,35 @@ import type { Pais } from '@/domain/paises';
 import { colors, spacing } from '@/theme/tokens';
 import { AppText } from '@/ui/AppText';
 
-export const PAIS_ROW_HEIGHT = 54;
+/** How tall every row is: as on the approved screens, and taller when Android's text is larger. */
+export function paisRowHeight(fontScale: number): number {
+  return Math.max(54, Math.ceil(42 * fontScale) + 6);
+}
 
 type Props = {
   pais: Pais;
   vistoEm: number | undefined;
+  height: number;
   onPress: (pais: Pais) => void;
 };
 
-/** A country in a list: a check when it was seen, its name, and a calendar with the day. */
-export function PaisRow({ pais, vistoEm, onPress }: Props) {
+/**
+ * A country in a list: a check when it was seen, its name, and a calendar with the day. A
+ * territory says so, since it is not in the count.
+ */
+export function PaisRow({ pais, vistoEm, height, onPress }: Props) {
   const visto = vistoEm !== undefined;
-  const nota = visto ? `visto em ${formatarDataCurta(vistoEm)}` : pais.soberano ? '' : 'território';
+  const notas = [
+    pais.nome,
+    pais.soberano ? null : 'território',
+    visto ? `visto em ${formatarDataCurta(vistoEm)}` : null,
+  ];
   return (
     <Pressable
       role="button"
-      accessibilityLabel={`${pais.nome}${nota ? `, ${nota}` : ''}`}
+      accessibilityLabel={notas.filter((nota) => nota !== null).join(', ')}
       onPress={() => onPress(pais)}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.row, { height }, pressed && styles.pressed]}
       testID={`pais-${pais.id}`}
     >
       {visto ? (
@@ -33,9 +44,16 @@ export function PaisRow({ pais, vistoEm, onPress }: Props) {
       ) : (
         <View style={[styles.mark, styles.unseen]} />
       )}
-      <AppText variant="bodyStrong" numberOfLines={1} style={styles.name}>
-        {pais.nome}
-      </AppText>
+      <View style={styles.name}>
+        <AppText variant="bodyStrong" numberOfLines={1}>
+          {pais.nome}
+        </AppText>
+        {visto && !pais.soberano ? (
+          <AppText variant="caption" color={colors.textMuted} style={styles.under}>
+            território
+          </AppText>
+        ) : null}
+      </View>
       {visto ? (
         <View style={styles.when}>
           <CalendarDays size={15} color={colors.textMuted} />
@@ -43,18 +61,17 @@ export function PaisRow({ pais, vistoEm, onPress }: Props) {
             {formatarDataCurta(vistoEm)}
           </AppText>
         </View>
-      ) : nota ? (
+      ) : pais.soberano ? null : (
         <AppText variant="body" color={colors.textMuted} style={styles.note}>
-          {nota}
+          território
         </AppText>
-      ) : null}
+      )}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   row: {
-    height: PAIS_ROW_HEIGHT,
     marginHorizontal: spacing.xl,
     borderBottomWidth: 1,
     borderBottomColor: colors.rowLine,
@@ -67,6 +84,7 @@ const styles = StyleSheet.create({
   seen: { backgroundColor: colors.accent },
   unseen: { borderWidth: 2, borderColor: colors.ring },
   name: { flex: 1 },
+  under: { lineHeight: 16 },
   when: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   note: { fontSize: 14, lineHeight: 18, fontVariant: ['tabular-nums'] },
 });

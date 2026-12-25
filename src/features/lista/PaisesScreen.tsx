@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { ChevronLeft, CircleCheck, Globe, List, ListFilter, Search } from 'lucide-react-native';
-import { useCallback, useMemo, useState } from 'react';
-import { FlatList, Keyboard, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { FlatList, Keyboard, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { PAISES, SOBERANOS } from '@/data/paises';
@@ -18,10 +18,11 @@ import { MIN_TOUCH } from '@/ui/layout';
 import { Menu, type MenuOption } from '@/ui/Menu';
 import { MenuButton } from '@/ui/MenuButton';
 import { Screen } from '@/ui/Screen';
+import { useOpening } from '@/ui/useOpening';
 
 import { Continentes } from './Continentes';
 import { OPCOES_DE_CONTINENTE } from './opcoesDeContinente';
-import { PAIS_ROW_HEIGHT, PaisRow } from './PaisRow';
+import { PaisRow, paisRowHeight } from './PaisRow';
 import { Resumo } from './Resumo';
 
 /** Which countries the list shows. */
@@ -38,12 +39,6 @@ const ROW_RIGHT = spacing.md;
 const ROW_GAP = spacing.sm;
 const MENU_TOP = ROW_TOP + MIN_TOUCH + 6;
 
-const rowLayout = (_: unknown, index: number) => ({
-  length: PAIS_ROW_HEIGHT,
-  offset: PAIS_ROW_HEIGHT * index,
-  index,
-});
-
 /**
  * The list of countries, opened from the globe: every country in alphabetical order, or only the
  * seen ones (the latest first, under the progress), with a search and a continent filter.
@@ -57,6 +52,13 @@ export function PaisesScreen() {
   const [mostrar, setMostrar] = useState<Mostrar>('todos');
   const [filtro, setFiltro] = useState<Filtro>('todos');
   const [menu, setMenu] = useState<'mostrar' | 'onde' | null>(null);
+  const altura = paisRowHeight(useWindowDimensions().fontScale);
+
+  // Another search or filter is another list: it starts from its top.
+  const lista = useRef<FlatList<Pais>>(null);
+  useEffect(() => {
+    lista.current?.scrollToOffset({ offset: 0, animated: false });
+  }, [texto, mostrar, filtro]);
 
   const procurando = texto.trim() !== '';
   const soVistos = mostrar === 'vistos';
@@ -76,7 +78,10 @@ export function PaisesScreen() {
     [pedir, router],
   );
   const fecharMenu = useCallback(() => setMenu(null), []);
+  const abrindo = useOpening();
   const abrirMenu = (qual: 'mostrar' | 'onde') => {
+    // The continent button lies where the one that opened this screen was.
+    if (abrindo()) return;
     Keyboard.dismiss();
     setMenu((aberto) => (aberto === qual ? null : qual));
   };
@@ -140,13 +145,18 @@ export function PaisesScreen() {
         </AppText>
       )}
       <FlatList
+        ref={lista}
         data={paises}
         keyExtractor={(pais) => pais.id}
         renderItem={({ item }) => (
-          <PaisRow pais={item} vistoEm={vistos.get(item.id)} onPress={abrir} />
+          <PaisRow pais={item} vistoEm={vistos.get(item.id)} height={altura} onPress={abrir} />
         )}
         // The rows only have a known place while nothing of another height sits above them.
-        getItemLayout={comProgresso ? undefined : rowLayout}
+        getItemLayout={
+          comProgresso
+            ? undefined
+            : (_, index) => ({ length: altura, offset: altura * index, index })
+        }
         ListHeaderComponent={
           comProgresso ? (
             <View style={styles.progress}>

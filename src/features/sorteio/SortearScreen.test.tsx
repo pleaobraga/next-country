@@ -15,6 +15,7 @@ describe('SortearScreen', () => {
     jest.clearAllMocks();
     params.current = {};
   });
+  afterEach(() => jest.restoreAllMocks());
 
   it('offers every continent with how many countries are left in it', async () => {
     const db = createTestDb();
@@ -31,9 +32,18 @@ describe('SortearScreen', () => {
     await renderWithProviders(<SortearScreen />);
 
     await fireEvent.press(screen.getByTestId('opcao-africa'));
+    jest.spyOn(Date, 'now').mockReturnValue(Date.now() + 600);
     await fireEvent.press(screen.getByRole('button', { name: 'Sortear na África' }));
 
     expect(router.back).toHaveBeenCalled();
+  });
+
+  it('ignores a touch while it opens: the second one of the double tap that opened it', async () => {
+    await renderWithProviders(<SortearScreen />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Sortear entre todos' }));
+
+    expect(router.back).not.toHaveBeenCalled();
   });
 
   it('starts on the continent of the last draw', async () => {
