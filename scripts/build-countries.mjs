@@ -44,6 +44,7 @@ const NAMES = {
   MAC: 'Macau',
   MMR: 'Mianmar',
   ESH: 'Saara Ocidental',
+  ALA: 'Ilhas Åland',
 };
 
 /** Capitals whose name in Natural Earth is the one used in Portugal, or missing. */
@@ -187,6 +188,8 @@ const CAPITALS = {
   PLW: 'Ngerulmud',
   COG: 'Brazzaville',
   KIR: 'Tarawa',
+  HKG: 'Hong Kong',
+  MAC: 'Macau',
 };
 
 /** Language names Node does not have, or has in a form too long for a card. */
@@ -211,13 +214,19 @@ const LANGUAGES = {
   bsl: 'língua de sinais boliviana',
   bar: 'alemão',
   ber: 'berbere',
+  cnr: 'montenegrino',
 };
 
 const WIDESPREAD = ['espanhol', 'português', 'inglês', 'francês'];
+/** Where the card, which shows three languages, would leave out the ones most used. */
 const LANGUAGE_ORDER = {
   ISR: ['hebraico', 'árabe'],
   CHE: ['alemão', 'francês', 'italiano'],
   ZAF: ['zulu', 'xhosa', 'africâner'],
+  ZWE: ['xona', 'ndebele do norte', 'inglês'],
+  NAM: ['inglês', 'dongo', 'africâner'],
+  COD: ['francês', 'lingala', 'suaíli'],
+  SGP: ['inglês', 'chinês', 'malaio'],
 };
 
 const CONTINENT_OF = (country) => {
@@ -239,6 +248,20 @@ const unit = (lon, lat) => [
 ];
 const angleBetween = (a, b) =>
   Math.acos(Math.max(-1, Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2]))) / RAD;
+
+/** Countries that are a chain of big islands: the globe shows all of them, not the biggest one. */
+const WHOLE = new Set(['IDN']);
+
+/** The middle of a whole country, from the box around it, and how far it reaches from there. */
+function placeWhole(geometry) {
+  const points = geometry.coordinates.flat(2);
+  const middleOf = (values) => (Math.min(...values) + Math.max(...values)) / 2;
+  const lon = middleOf(points.map((point) => point[0]));
+  const lat = middleOf(points.map((point) => point[1]));
+  const reach = Math.max(...points.map((point) => angleBetween(unit(lon, lat), unit(...point))));
+  const round = (value) => Math.round(value * 100) / 100;
+  return { lat: round(lat), lon: round(lon), raio: round(reach) };
+}
 
 /** The middle of the biggest piece of a country and how far that piece reaches from it. */
 function place(geometry, label) {
@@ -341,7 +364,7 @@ for (const feature of outlines.features) {
     populacao: Math.round(p.POP_EST),
     idiomas: languagesOf(country),
     bandeira: country.flag,
-    ...place(feature.geometry, label),
+    ...(WHOLE.has(iso) ? placeWhole(feature.geometry) : place(feature.geometry, label)),
   });
 }
 

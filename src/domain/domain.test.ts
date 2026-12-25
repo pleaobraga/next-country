@@ -66,6 +66,29 @@ describe('the generated country data', () => {
   });
 });
 
+describe('facts the sources had wrong or in a misleading order', () => {
+  it('shows the languages most used among the three on the card', () => {
+    expect(formatarIdiomas(paisPorId('ZWE')!.idiomas)).toBe('Xona, ndebele do norte e inglês');
+    expect(formatarIdiomas(paisPorId('NAM')!.idiomas)).toBe('Inglês, dongo e africâner');
+    expect(formatarIdiomas(paisPorId('COD')!.idiomas)).toBe('Francês, lingala e suaíli');
+    expect(formatarIdiomas(paisPorId('SGP')!.idiomas)).toBe('Inglês, chinês e malaio');
+    expect(formatarIdiomas(paisPorId('MNE')!.idiomas)).toBe('Montenegrino');
+  });
+
+  it('names Hong Kong, Macau and Åland right', () => {
+    expect(paisPorId('HKG')!.capital).toBe('Hong Kong');
+    expect(paisPorId('MAC')!.capital).toBe('Macau');
+    expect(paisPorId('ALD')!.nome).toBe('Ilhas Åland');
+  });
+
+  it('puts the middle of Indonesia between Sumatra and New Guinea', () => {
+    const { lon, lat, raio } = paisPorId('IDN')!;
+    expect(lon).toBeCloseTo(118, 0);
+    expect(lat).toBeCloseTo(-2.5, 0);
+    expect(raio).toBeGreaterThan(22);
+  });
+});
+
 describe('sortearPais', () => {
   it('only draws countries that count, are not seen and belong to the continent', () => {
     const vistos = new Map([['A1', 1]]);
