@@ -5,12 +5,15 @@ already watched videos about, on a globe, and draws the next one to watch.
 
 - The first screen is the app name, a globe and two buttons: drag to turn it, pinch or double tap to zoom, tap
   a country to open its card and mark it as seen. Seen countries are amber.
-- **Sortear próximo país** asks for a continent (or all of them), spins the globe and stops on a
-  country not seen yet.
-- The list button opens the countries: a search and two icon menus, one for every country or
-  only the seen ones, one for the continent. Over the seen ones, newest first, sits the progress:
+- **Sortear próximo país** asks for a continent (or all of them, starting from the last one picked),
+  spins the globe and stops on a country not seen yet. That country stays on the first screen, in a
+  strip over the button and in white on the globe, until it is marked or another one is drawn.
+- Marking takes one touch, on the globe's card, on the strip or on the circle of a row in the list,
+  and can be undone for a few seconds. The card's date opens a calendar, for a country seen before.
+- The list button opens the countries: a search (by name, by other names as "Holanda", or by
+  capital) and two icon menus, one for every country or only the seen ones, one for the continent. Over the seen ones, newest first, sits the progress:
   how many of the 195 countries were seen, in all and by continent. Touching a country flies the
-  globe to it.
+  globe to it, and the list comes back as it was left.
 - Animations: the globe spinning for the draw, a country lighting up when it is marked, the
   flight to a country, the seen countries lighting up one by one when the app opens, and a notice
   when a continent is completed. They follow Android's "remove animations" setting.
@@ -67,14 +70,16 @@ signed that way cannot later be updated by one signed with the release key).
 - `src/features/`: the screens, by area: `mapa` (the first screen, with the globe), `globo`
   (drawing, touch and animations of the globe), `pais` (a country's card), `sorteio` (the
   continent screen and the result) and `lista` (the list of countries and the progress).
-- `src/domain/`: pure rules, unit-tested: the draw, the progress, the search, the formats.
-- `src/db/`, `drizzle/`: the SQLite table of seen countries (Drizzle) and its migrations.
-- `src/state/`: the seen countries in memory, and the requests other screens make to the map.
+- `src/domain/`: pure rules, unit-tested: the draw, the progress, the search, the calendar, the
+  formats.
+- `src/db/`, `drizzle/`: the SQLite tables (Drizzle) and their migrations.
+- `src/state/`: the seen countries in memory, what the draw remembers, the place of the list, marks
+  with their undo, and the requests other screens make to the map.
 - `src/data/`: the generated country outlines, country list and continent silhouettes.
 - `src/theme/`, `src/ui/`: colours and type, shared components.
 - `src/navigation/`: where a link into the app leads (always the globe).
-- `scripts/`, `plugins/`: build helpers and the config plugins for release signing and for the
-  permissions the release leaves out (it asks for none but vibration).
+- `scripts/`, `plugins/`: build helpers and the config plugins for release signing, for the
+  permissions the release leaves out (it asks for none but vibration) and for the dark button bar.
 
 ## Data
 
@@ -85,6 +90,7 @@ Portuguese are the ones Node has for `pt-BR`. `pnpm world` regenerates `src/data
 
 ## Database migrations
 
-The app keeps one table, `paises_vistos`. To change the schema, edit `src/db/schema.ts` and run
+The app keeps two tables: `paises_vistos`, and `preferencias` for the little it remembers (the next
+country and the last continent). To change the schema, edit `src/db/schema.ts` and run
 `pnpm drizzle-kit generate --name <name>`: it adds a migration under `drizzle/`, applied when the
 app opens. Never edit a migration that was already installed on a phone.

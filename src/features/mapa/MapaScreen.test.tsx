@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, within } from '@testing-library/react-native';
+import { Dimensions } from 'react-native';
 
 import { listarVistos, marcarVisto } from '@/db/repositories/paisesVistos';
 import { guardarPreferencia } from '@/db/repositories/preferencias';
@@ -45,6 +46,23 @@ describe('MapaScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Fechar o cartão' }));
 
     expect(screen.queryByText(dica)).toBeNull();
+  });
+
+  it('leaves the drawing of the hint out with large text, which needs its room', async () => {
+    const window = Dimensions.get('window');
+    const display = Dimensions.get('screen');
+    const setFontScale = (fontScale: number) =>
+      act(async () => Dimensions.set({ window: { ...window, fontScale }, screen: display }));
+    // Icons are hidden from the screen reader, and so from the usual queries.
+    const icone = () => screen.queryByTestId('dica-icone', { includeHiddenElements: true });
+    await setFontScale(1);
+    await renderWithProviders(<MapaScreen />);
+    expect(icone()).not.toBeNull();
+
+    await setFontScale(2);
+    expect(screen.getByTestId('dica-inicial')).toBeOnTheScreen();
+    expect(icone()).toBeNull();
+    await setFontScale(window.fontScale);
   });
 
   it('gives its place to the next country', async () => {

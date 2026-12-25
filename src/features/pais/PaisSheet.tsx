@@ -141,6 +141,8 @@ const styles = StyleSheet.create({
   // As tall seen or not, so the button under it does not move with a mark.
   when: {
     minHeight: MIN_TOUCH,
+    // Large text breaks inside the tag instead of pushing the pencil off the screen.
+    maxWidth: '100%',
     alignSelf: 'flex-start',
     justifyContent: 'center',
     marginBottom: spacing.xs,

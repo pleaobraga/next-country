@@ -45,6 +45,8 @@ const styles = StyleSheet.create({
   base: {
     borderRadius: radius.xl,
     paddingHorizontal: spacing.xl,
+    // Room around a label that large text broke in two lines.
+    paddingVertical: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

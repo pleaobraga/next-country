@@ -120,16 +120,16 @@ export function DataDialog({ quando, onSalvar, onFechar }: Props) {
                   style={styles.cell}
                   testID={`dia-${dia}`}
                 >
-                  <View style={[styles.circle, on && styles.circleOn]}>
-                    <AppText
-                      variant="body"
-                      allowFontScaling={false}
-                      color={on ? colors.onAccent : futuro ? colors.ring : colors.text}
-                      style={[styles.number, on && styles.numberOn]}
-                    >
-                      {dia}
-                    </AppText>
-                  </View>
+                  {/* Mounted with its colour: Android draws a square when the colour comes later. */}
+                  {on ? <View style={styles.circle} testID="dia-escolhido" /> : null}
+                  <AppText
+                    variant="body"
+                    allowFontScaling={false}
+                    color={on ? colors.onAccent : futuro ? colors.ring : colors.text}
+                    style={[styles.number, on && styles.numberOn]}
+                  >
+                    {dia}
+                  </AppText>
                 </Pressable>
               );
             })}
@@ -191,13 +191,14 @@ const styles = StyleSheet.create({
   days: { width: GRID, height: WEEKS * MIN_TOUCH, flexDirection: 'row', flexWrap: 'wrap' },
   cell: { width: MIN_TOUCH, height: MIN_TOUCH, alignItems: 'center', justifyContent: 'center' },
   circle: {
+    position: 'absolute',
+    top: (MIN_TOUCH - 40) / 2,
+    left: (MIN_TOUCH - 40) / 2,
     width: 40,
     height: 40,
     borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: colors.accent,
   },
-  circleOn: { backgroundColor: colors.accent },
   number: { fontFamily: fontFamilies.medium, fontSize: 16, fontVariant: ['tabular-nums'] },
   numberOn: { fontFamily: fontFamilies.semiBold },
   buttons: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.xs },

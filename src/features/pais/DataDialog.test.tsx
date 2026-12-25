@@ -34,6 +34,7 @@ describe('DataDialog', () => {
     const { onSalvar } = await abrir();
 
     await fireEvent.press(screen.getByTestId('dia-7'));
+    expect(screen.getAllByTestId('dia-escolhido')).toHaveLength(1);
     expect(screen.getByTestId('data-dia')).toHaveTextContent('7 de novembro');
     expect(onSalvar).not.toHaveBeenCalled();
     await salvar();
@@ -51,6 +52,7 @@ describe('DataDialog', () => {
     expect(screen.getByTestId('dia-26')).toBeDisabled();
     // The day picked is still the one of November.
     expect(screen.getByTestId('dia-3')).not.toBeChecked();
+    expect(screen.queryByTestId('dia-escolhido')).toBeNull();
 
     for (let passo = 0; passo < 12; passo++) {
       await fireEvent.press(screen.getByRole('button', { name: 'Mês anterior' }));

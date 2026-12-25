@@ -4,16 +4,16 @@
 
 Tests come first in every task, and each task is one commit.
 
-- [ ] **1. What is remembered.** `preferencias` table and repository; `SorteioProvider` (next country,
+- [x] **1. What is remembered.** `preferencias` table and repository; `SorteioProvider` (next country,
       last continent); `VistosProvider` marks with a given time and changes a date; `useMarcacao`
       marks, unmarks and undoes, guarding against double taps.
-- [ ] **2. The next country on the first screen.** `Aviso` (the notice with the undo), `ProximoPais`
+- [x] **2. The next country on the first screen.** `Aviso` (the notice with the undo), `ProximoPais`
       (the strip), the country in white on the globe, `Sheet` with room above it for the notice.
-- [ ] **3. The list.** The circle marks; other names (`outros`, written by `build-countries.mjs`) and
+- [x] **3. The list.** The circle marks; other names (`outros`, written by `build-countries.mjs`) and
       capitals in the search, with the reason on the row; the X; `ListaProvider` keeps the place.
-- [ ] **4. The date and the population's year.** `src/domain/calendario.ts`, `DataDialog`,
+- [x] **4. The date and the population's year.** `src/domain/calendario.ts`, `DataDialog`,
       `populacaoEm` in the country data.
-- [ ] **5. The draw's continent, the first-use hint, the land's colour and Android's bars**
+- [x] **5. The draw's continent, the first-use hint, the land's colour and Android's bars**
       (`plugins/withDarkNavigationBar.js`, the shade in `Globe`).
-- [ ] **6. Checks.** The whole test run with the emulator off, then every item on the emulator with a
+- [x] **6. Checks.** The whole test run with the emulator off, then every item on the emulator with a
       release build, over the data of the version before it.
